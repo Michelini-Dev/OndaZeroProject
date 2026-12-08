@@ -45,6 +45,23 @@ async function uid() {
   return data.session ? data.session.user.id : null;
 }
 
+/**
+ * Esegue una lettura e, se il server risponde 401 (token scaduto o revocato),
+ * rinnova la sessione e riprova una volta. Senza questo, una sessione vecchia
+ * faceva fallire le letture e le pagine restavano vuote.
+ */
+async function leggi(esegui) {
+  const c = await sb();
+  let res = await esegui(c);
+  const stato = res && res.error && res.error.status;
+  const codice = res && res.error && res.error.code;
+  if (stato === 401 || codice === "PGRST301") {
+    const { error } = await c.auth.refreshSession();
+    if (!error) res = await esegui(c);
+  }
+  return res;
+}
+
 /** Legge il profilo completo; non lancia: restituisce { data, error }. */
 async function leggiProfilo(id) {
   const c = await sb();
@@ -195,9 +212,9 @@ export async function profilo() {
 
 export async function mappe() {
   const c = await sb();
-  const { data, error } = await c.from("mappa").select("*").order("id");
+  const { data, error } = await leggi((cl) => cl.from("mappa").select("*").order("id"));
   if (error) throw new Error(traduci(error));
-  return data;
+  return data || [];
 }
 
 export async function negozi() {
@@ -279,9 +296,9 @@ export async function inventarioOggetti() {
 
 export async function nemici() {
   const c = await sb();
-  const { data, error } = await c.from("nemico").select("*").is("partita_id", null).order("id");
+  const { data, error } = await leggi((cl) => cl.from("nemico").select("*").is("partita_id", null).order("id"));
   if (error) throw new Error(traduci(error));
-  return data;
+  return data || [];
 }
 
 /* ---------------- scritture ---------------- */

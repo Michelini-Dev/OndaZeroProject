@@ -57,7 +57,12 @@ const dist2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 /* ------------------------------------------------------------------ */
 /* dati                                                                */
 /* ------------------------------------------------------------------ */
-const sessione = await db.sessione();
+let sessione = null;
+try {
+  sessione = await db.sessione();
+} catch (err) {
+  console.error("[arena] sessione non leggibile:", err);
+}
 
 if (!sessione) {
   location.replace("./accedi.html");
@@ -65,24 +70,56 @@ if (!sessione) {
   const parametri = new URLSearchParams(location.search);
   const missioneId = parametri.get("missione") ? Number(parametri.get("missione")) : null;
 
+  /* Le mappe sono indispensabili per partire: se la lettura fallisce una
+     volta (rete instabile) si riprova, e l'errore resta visibile nel pannello. */
   let mappe = [];
   let catalogo = [];
   let missione = null;
+  let erroreMappe = null;
+  let infoMappe = "";
+
+  for (let tentativo = 0; tentativo < 2 && !mappe.length; tentativo++) {
+    try {
+      mappe = (await db.mappe()) || [];
+      erroreMappe = null;
+    } catch (err) {
+      erroreMappe = err;
+      if (tentativo === 0) await new Promise((r) => setTimeout(r, 700));
+    }
+  }
+
   try {
-    [mappe, catalogo] = await Promise.all([db.mappe(), db.nemici()]);
-    if (missioneId) missione = await db.missione(missioneId);
+    catalogo = (await db.nemici()) || [];
   } catch (err) {
-    toast(err.message || "Dati non disponibili", "error");
+    toast(err.message || "Nemici non disponibili", "error");
+  }
+
+  if (missioneId) {
+    try {
+      missione = await db.missione(missioneId);
+    } catch (err) {
+      toast(err.message || "Missione non disponibile", "error");
+    }
   }
 
   if (!mappe.length) {
-    UI.startSub.textContent = "Nessuna mappa nel database: esegui db/seed.sql.";
+    UI.startSub.textContent = "Le mappe non sono disponibili in questo momento.";
+    infoMappe = erroreMappe
+      ? "Errore di caricamento: " + (erroreMappe.message || "connessione non riuscita")
+      : "Nessuna mappa trovata.";
+    if (UI.mapInfo) UI.mapInfo.textContent = infoMappe;
+    const btn = document.getElementById("btn-inizia");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Mappe non disponibili";
+    }
   }
 
   const mappaIniziale = Number(missione?.mappa_id ?? parametri.get("mappa") ?? mappe[0]?.id ?? 0);
   UI.selMappa.innerHTML = mappe
-    .map((m) => `<option value="${m.id}" ${m.id === mappaIniziale ? "selected" : ""}>${m.nome}</option>`)
+    .map((m) => `<option value="${m.id}" ${m.id === mappaIniziale ? "selected" : ""}>${esc(m.nome || "Mappa " + m.id)}</option>`)
     .join("");
+  UI.selMappa.disabled = !mappe.length;
 
   if (missione) {
     UI.startSub.innerHTML = `Missione <b>${missione.titolo}</b> · obiettivo ${num(missione.quantita_obiettivo)} uccisioni su <b>${missione.mappa?.nome || "mappa libera"}</b>.`;
@@ -157,7 +194,7 @@ if (!sessione) {
       UI.mapTag.style.setProperty("--mappa", S.stile.accento);
     }
     if (UI.mapNome) UI.mapNome.textContent = mappa?.nome || "";
-    if (UI.mapInfo) UI.mapInfo.textContent = mappa?.descrizione || "";
+    if (UI.mapInfo) UI.mapInfo.textContent = mappe.length ? (mappa?.descrizione || "") : infoMappe;
     document.documentElement.style.setProperty("--mappa", S.stile.accento);
   }
 
@@ -195,6 +232,7 @@ if (!sessione) {
   }
 
   async function avvia() {
+    if (!mappe.length) return;
     S.mappaId = Number(UI.selMappa.value) || S.mappaId;
     try {
       const profilo = await db.profilo();
