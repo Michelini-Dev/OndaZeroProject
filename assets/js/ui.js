@@ -72,11 +72,42 @@ function navHTML(active) {
 }
 
 /**
+ * Mostra un errore a tutta pagina invece di lasciare la pagina vuota.
+ */
+export function errorePagina(titolo, dettaglio) {
+  const main = document.querySelector("main.container") || document.body;
+  main.innerHTML = `
+    <div class="card" style="max-width:680px;margin:36px auto">
+      <div class="card-top">
+        <div><h3>${esc(titolo)}</h3><p>${esc(dettaglio)}</p></div>
+        <div class="card-icon">⚠️</div>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn primary" id="btn-riprova">Riprova</button>
+        <a class="btn ghost" href="./accedi.html">Vai al login</a>
+      </div>
+      <p class="hint" style="margin-top:14px">
+        Se il messaggio parla di permessi esegui <code>db/fix-permessi.sql</code>;
+        se parla di funzioni o tabelle mancanti riesegui <code>db/schema.sql</code> nello SQL Editor di Supabase.
+      </p>
+    </div>`;
+  document.getElementById("btn-riprova")?.addEventListener("click", () => location.reload());
+  toast(titolo, "error");
+}
+
+/**
  * Monta header e navigazione mobile, verifica la sessione e restituisce il profilo.
- * Se non c'è sessione reindirizza al login e restituisce null.
+ * Reindirizza al login solo se la sessione di autenticazione è davvero assente.
  */
 export async function shell(active) {
-  const s = await db.sessione();
+  let s;
+  try {
+    s = await db.sessione();
+  } catch (err) {
+    errorePagina("Impossibile leggere la sessione", err.message || String(err));
+    return null;
+  }
+
   if (!s) {
     location.replace("./accedi.html");
     return null;
@@ -86,7 +117,7 @@ export async function shell(active) {
   try {
     p = await db.profilo();
   } catch (err) {
-    toast(err.message || "Errore nel caricamento del profilo", "error");
+    errorePagina("Profilo non disponibile", err.message || String(err));
     return null;
   }
 

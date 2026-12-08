@@ -2,6 +2,10 @@
  * Livello dati — Modalità LIVE (Supabase)
  * Stessa interfaccia di store-demo.js, ma parla con PostgREST e con le
  * funzioni RPC definite in db/schema.sql.
+ *
+ * Regola importante: la sessione di autenticazione decide se l'utente è
+ * collegato; il profilo serve solo per i dati. Un errore di lettura del
+ * profilo non deve mai rimandare al login (era la causa del rimbalzo).
  */
 import { CONFIG } from "./config.js";
 
@@ -15,28 +19,87 @@ async function sb() {
   return _client;
 }
 
+const uno = (v) => (Array.isArray(v) ? v[0] : v) || null;
+
+/** Traduce gli errori del database in messaggi che dicono cosa fare. */
+function traduci(error) {
+  const msg = (error && (error.message || error.error_description)) || String(error || "errore sconosciuto");
+  const codice = error && error.code;
+
+  if (codice === "42501" || /permission denied/i.test(msg)) {
+    return (
+      "Permessi mancanti sul database: esegui db/fix-permessi.sql nello SQL Editor di Supabase " +
+      "(mancano i GRANT per i ruoli anon/authenticated). Dettaglio: " + msg
+    );
+  }
+  if (codice === "PGRST202" || /could not find the function/i.test(msg)) {
+    return "Funzione mancante sul database: riesegui db/schema.sql nello SQL Editor di Supabase. Dettaglio: " + msg;
+  }
+  if (codice === "42P01" || /relation .* does not exist/i.test(msg)) {
+    return "Tabelle mancanti: esegui db/schema.sql e poi db/seed.sql nello SQL Editor di Supabase. Dettaglio: " + msg;
+  }
+  return msg;
+}
+
 async function uid() {
   const c = await sb();
   const { data, error } = await c.auth.getSession();
-  if (error) throw error;
+  if (error) throw new Error(traduci(error));
   return data.session ? data.session.user.id : null;
 }
 
-const uno = (v) => (Array.isArray(v) ? v[0] : v) || null;
+/** Legge il profilo completo; non lancia: restituisce { data, error }. */
+async function leggiProfilo(id) {
+  const c = await sb();
+  return c
+    .from("giocatore")
+    .select("*, statistiche(partite_giocate, uccisioni_totali, morti_totali, ondata_record, punti_totali), inventario(capacita), gruppo(nome, codice_invito, membri_max)")
+    .eq("id", id)
+    .maybeSingle();
+}
+
+/** Crea sul server le righe mancanti (giocatore, statistiche, inventario). */
+async function assicuraProfilo() {
+  const c = await sb();
+  const { data, error } = await c.rpc("assicura_profilo");
+  if (error) throw new Error(traduci(error));
+  return data;
+}
 
 /* ---------------- sessioni ---------------- */
 export async function sessione() {
   const c = await sb();
-  const id = await uid();
-  if (!id) return null;
-  const { data } = await c.from("giocatore").select("id, username").eq("id", id).maybeSingle();
-  return data ? { demo: false, id: data.id, username: data.username } : null;
+  const { data, error } = await c.auth.getSession();
+  if (error) throw new Error(traduci(error));
+  if (!data.session) return null;
+
+  const utente = data.session.user;
+  let username =
+    utente.user_metadata?.username ||
+    String(utente.email || "").split("@")[0] ||
+    "giocatore";
+
+  try {
+    const { data: riga } = await leggiProfilo(utente.id);
+    if (riga?.username) {
+      username = riga.username;
+    } else {
+      const creato = await assicuraProfilo();
+      if (creato?.username) username = creato.username;
+    }
+  } catch (err) {
+    /* non bloccare l'accesso: il profilo verrà segnalato da profilo() */
+    console.warn("[store-live] profilo non leggibile:", err.message || err);
+  }
+
+  return { demo: false, id: utente.id, username };
 }
 
 export async function accedi(email, password) {
   const c = await sb();
-  const { error } = await c.auth.signInWithPassword({ email, password });
-  if (error) throw new Error(error.message);
+  const { data, error } = await c.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(traduci(error));
+  if (!data.session) throw new Error("Accesso non completato: credenziali non valide o email non confermata.");
   return sessione();
 }
 
@@ -47,7 +110,7 @@ export async function registra(email, password, username) {
     password,
     options: { data: { username } }
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(traduci(error));
   return sessione();
 }
 
@@ -61,16 +124,33 @@ export async function esci() {
 export async function profilo() {
   const c = await sb();
   const id = await uid();
-  const { data, error } = await c
-    .from("giocatore")
-    .select("*, statistiche(partite_giocate, uccisioni_totali, morti_totali, ondata_record, punti_totali), inventario(capacita), gruppo(nome, codice_invito, membri_max)")
-    .eq("id", id)
-    .single();
-  if (error) throw new Error(error.message);
+  if (!id) throw new Error("Sessione non valida: accedi di nuovo.");
+
+  let lettura = await leggiProfilo(id);
+
+  /* profilo assente o non leggibile: prova a crearlo/ripararlo, poi rileggi */
+  if (lettura.error || !lettura.data) {
+    try {
+      await assicuraProfilo();
+    } catch (err) {
+      if (!lettura.error) lettura = { data: null, error: err };
+    }
+    lettura = await leggiProfilo(id);
+  }
+
+  if (lettura.error) throw new Error(traduci(lettura.error));
+  if (!lettura.data) {
+    throw new Error(
+      "Profilo giocatore non disponibile. Esegui db/schema.sql (funzione assicura_profilo) nello SQL Editor di Supabase."
+    );
+  }
+
+  const data = lettura.data;
   const { count } = await c
     .from("oggetto")
     .select("id", { count: "exact", head: true })
     .eq("inventario_id", id);
+
   return {
     ...data,
     statistiche: uno(data.statistiche) || {},
@@ -83,14 +163,14 @@ export async function profilo() {
 export async function mappe() {
   const c = await sb();
   const { data, error } = await c.from("mappa").select("*").order("id");
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(traduci(error));
   return data;
 }
 
 export async function negozi() {
   const c = await sb();
   const { data, error } = await c.from("negozio").select("*").order("id");
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(traduci(error));
   return data;
 }
 
@@ -101,7 +181,7 @@ export async function missioni() {
     c.from("missione").select("*, mappa(nome)").order("id"),
     c.from("svolge").select("missione_id, completata, progresso").eq("giocatore_id", id)
   ]);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(traduci(error));
   return (ms || []).map((m) => {
     const s = (sv || []).find((x) => x.missione_id === m.id);
     return { ...m, mappa: uno(m.mappa), completata: Boolean(s && s.completata), progresso: s ? s.progresso : 0 };
@@ -115,14 +195,17 @@ export async function missione(id) {
     .from("missione")
     .select("*, mappa(*), offre(quantita, oggetto(*))")
     .eq("id", id)
-    .single();
-  if (error) return null;
+    .maybeSingle();
+  if (error) throw new Error(traduci(error));
+  if (!data) return null;
+
   const { data: s } = await c
     .from("svolge")
     .select("completata, progresso")
     .eq("giocatore_id", uidc)
     .eq("missione_id", id)
     .maybeSingle();
+
   return {
     ...data,
     mappa: uno(data.mappa),
@@ -140,7 +223,7 @@ export async function oggettiNegozio() {
     .is("inventario_id", null)
     .not("negozio_id", "is", null)
     .order("valore");
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(traduci(error));
   return (data || []).map((o) => ({ ...o, negozio: uno(o.negozio) }));
 }
 
@@ -148,14 +231,14 @@ export async function inventarioOggetti() {
   const c = await sb();
   const id = await uid();
   const { data, error } = await c.from("oggetto").select("*, negozio(nome, tipo)").eq("inventario_id", id).order("id", { ascending: false });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(traduci(error));
   return (data || []).map((o) => ({ ...o, negozio: uno(o.negozio) }));
 }
 
 export async function nemici() {
   const c = await sb();
   const { data, error } = await c.from("nemico").select("*").is("partita_id", null).order("id");
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(traduci(error));
   return data;
 }
 
@@ -163,7 +246,7 @@ export async function nemici() {
 export async function avviaPartita(mappaId) {
   const c = await sb();
   const { data, error } = await c.rpc("avvia_partita", { p_mappa: mappaId });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(traduci(error));
   return data;
 }
 
@@ -179,7 +262,7 @@ export async function chiudiPartita({ partitaId, durata, ondata, uccisioni, punt
     p_missione: missioneId,
     p_nemici: nemiciIds
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(traduci(error));
   return {
     monete,
     premioMonete: data.premioMonete ?? 0,
@@ -195,7 +278,7 @@ export async function chiudiPartita({ partitaId, durata, ondata, uccisioni, punt
 export async function compraOggetto(oggettoId) {
   const c = await sb();
   const { data, error } = await c.rpc("compra_oggetto", { p_oggetto: oggettoId });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(traduci(error));
   const p = await profilo();
   return { acquistoId: data, monete: p.monete };
 }

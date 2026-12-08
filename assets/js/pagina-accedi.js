@@ -30,11 +30,30 @@ if (live) {
 }
 
 /* sessione già attiva? */
-const sessione = await db.sessione?.();
-if (sessione) {
-  form.hidden = true;
-  giaDentro.hidden = false;
-  sottotitolo.textContent = `Ciao ${sessione.username}, la tua sessione è attiva.`;
+try {
+  const sessione = await db.sessione?.();
+  if (sessione) {
+    form.hidden = true;
+    giaDentro.hidden = false;
+    sottotitolo.textContent = `Ciao ${sessione.username}, la tua sessione è attiva.`;
+  }
+} catch (err) {
+  nota.innerHTML = `<b>Database non raggiungibile:</b> ${esc(err.message || err)}`;
+}
+
+/**
+ * Dopo l'accesso controlla che il profilo sia leggibile sul database.
+ * Se non lo è, lo dice qui (con lo script da eseguire) invece di rimandare
+ * l'utente alla home, che lo riporterebbe su questa pagina.
+ */
+async function verificaProfilo() {
+  try {
+    await db.profilo();
+  } catch (err) {
+    const msg = err.message || String(err);
+    nota.innerHTML = `<b>Accesso riuscito, ma il profilo non è leggibile.</b><br>${esc(msg)}`;
+    throw new Error(msg);
+  }
 }
 
 document.getElementById("btn-esci")?.addEventListener("click", async () => {
@@ -66,11 +85,13 @@ form.addEventListener("submit", async (e) => {
         registrati.checked = false;
         return;
       }
+      await verificaProfilo();
       location.href = "./index.html";
       return;
     }
 
     await db.accedi(email.value.trim(), password.value);
+    await verificaProfilo();
     location.href = "./index.html";
   } catch (err) {
     toast(err.message || "Accesso non riuscito", "error");

@@ -229,6 +229,72 @@ create trigger crea_profilo
 after insert on auth.users
 for each row execute function public.nuovo_giocatore();
 
+-- Ripara/crea il profilo del giocatore collegato.
+-- Un utente può esistere in auth.users senza riga in giocatore (account creato
+-- prima di eseguire questo schema, oppure trigger non installato): questa
+-- funzione, girando come owner, completa le righe mancanti di giocatore,
+-- statistiche e inventario. È idempotente.
+create or replace function public.assicura_profilo()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_email text;
+  v_meta  jsonb;
+  v_nome  text;
+  r       record;
+begin
+  if v_uid is null then raise exception 'Non autenticato'; end if;
+
+  select email, raw_user_meta_data
+    into v_email, v_meta
+    from auth.users
+   where id = v_uid;
+  if not found then raise exception 'Utente inesistente'; end if;
+
+  select id, username, esperienza, livello, monete, gruppo_id, data_registrazione
+    into r
+    from giocatore
+   where id = v_uid;
+
+  if not found then
+    v_nome := coalesce(
+      nullif(v_meta->>'username', ''),
+      nullif(split_part(coalesce(v_email, ''), '@', 1), ''),
+      'giocatore'
+    );
+
+    begin
+      insert into giocatore (id, username)
+      values (v_uid, v_nome)
+      returning id, username, esperienza, livello, monete, gruppo_id, data_registrazione into r;
+    exception when unique_violation then
+      insert into giocatore (id, username)
+      values (v_uid, v_nome || '_' || left(v_uid::text, 4))
+      returning id, username, esperienza, livello, monete, gruppo_id, data_registrazione into r;
+    end;
+  end if;
+
+  insert into statistiche (giocatore_id) values (v_uid)
+  on conflict (giocatore_id) do nothing;
+
+  insert into inventario (giocatore_id) values (v_uid)
+  on conflict (giocatore_id) do nothing;
+
+  return jsonb_build_object(
+    'id', r.id,
+    'username', r.username,
+    'esperienza', r.esperienza,
+    'livello', r.livello,
+    'monete', r.monete,
+    'gruppo_id', r.gruppo_id,
+    'data_registrazione', r.data_registrazione
+  );
+end $$;
+
 -- ============================================================================
 -- RPC di gioco
 -- Tutte le scritture passano da qui: le policy RLS lasciano in sola lettura
@@ -538,3 +604,21 @@ using (
 drop policy if exists "mie missioni svolte" on svolge;
 create policy "mie missioni svolte" on svolge for select
 using (giocatore_id = auth.uid());
+
+-- ============================================================================
+-- GRANT per i ruoli di Supabase
+-- Senza questi la RLS non basta: PostgREST risponde "permission denied for
+-- table ..." (42501) e il client non riesce a leggere nemmeno il catalogo.
+-- Le scritture restano possibili solo tramite le RPC security definer.
+-- ============================================================================
+
+grant usage on schema public to anon, authenticated, service_role;
+grant select on all tables in schema public to anon, authenticated;
+grant all privileges on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to anon, authenticated, service_role;
+grant execute on all functions in schema public to anon, authenticated, service_role;
+
+alter default privileges in schema public grant select on tables to anon, authenticated;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant usage, select on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;

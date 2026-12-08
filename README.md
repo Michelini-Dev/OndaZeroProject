@@ -52,8 +52,9 @@ repo/
 │       ├── pagina-*.js         # logica di ogni pagina
 │       └── game.js             # motore del gioco (canvas 2D)
 └── db/
-    ├── schema.sql              # tabelle, indici, RPC, RLS
+    ├── schema.sql              # tabelle, indici, RPC, RLS, GRANT
     ├── seed.sql                # dati di esempio
+    ├── fix-permessi.sql        # riparazione dei GRANT (vedi §9)
     └── schemaER.png            # diagramma E/R del progetto
 ```
 
@@ -105,6 +106,14 @@ policy RLS. Non usare mai la chiave `service_role` nel frontend.
 - Il profilo viene creato da un trigger su `auth.users` (giocatore +
   statistiche + inventario), quindi la password non viene mai salvata in una
   tabella del gioco.
+- Oltre alla RLS servono i **GRANT** ai ruoli `anon` e `authenticated`: senza
+  di loro PostgREST risponde `permission denied for table ...` (codice 42501)
+  anche se le policy sono corrette. `db/schema.sql` li include in fondo; se hai
+  eseguito una versione precedente dello schema, lancia `db/fix-permessi.sql`.
+- `assicura_profilo()` è una RPC `security definer` che crea al volo le righe
+  mancanti di `GIOCATORE`/`STATISTICHE`/`INVENTARIO` per l'utente collegato:
+  serve se un account esiste in `auth.users` ma non ha il profilo (per esempio
+  perché è stato creato prima di eseguire lo schema).
 
 ## 5. Pubblicare online
 
@@ -191,3 +200,25 @@ lato "molti".
   `STATISTICHE` ci sono già), invito ai gruppi con `codice_invito`, realtime
   per la lobby (`supabase.channel`), acquisto di consumabili che modificano la
   partita.
+
+## 9. Se qualcosa non funziona
+
+| Sintomo | Causa | Rimedio |
+|---|---|---|
+| Dopo il login si torna subito alla pagina di accesso | mancano i GRANT per `anon`/`authenticated`: PostgREST risponde `42501 permission denied` e il profilo risulta illeggibile | esegui `db/fix-permessi.sql` nello SQL Editor (oppure rifai `db/schema.sql`) |
+| “Profilo giocatore non disponibile” | l'account esiste in `auth.users` ma non ha la riga in `giocatore` (creato prima dello schema, o trigger assente) | riesegui `db/schema.sql`: `assicura_profilo()` la crea al primo accesso |
+| “Funzione mancante sul database” | schema non aggiornato | riesegui `db/schema.sql` |
+| “Tabelle mancanti” | schema mai eseguito | esegui `db/schema.sql` e poi `db/seed.sql` |
+| “Email not confirmed” al login | conferma email attiva | Authentication → Providers → Email → disattiva *Confirm email* (solo per le prove) |
+| Il sito sembra usare codice vecchio | il browser tiene un service worker precedente | ricarica due volte, oppure DevTools → Application → Service Workers → *Unregister* |
+
+Verifica rapida dei permessi dal terminale (deve restituire le righe, non un errore 42501):
+
+```bash
+curl -s "https://<progetto>.supabase.co/rest/v1/missione?select=id&limit=1" \
+  -H "apikey: <anon key>" -H "Authorization: Bearer <anon key>"
+```
+
+Da questa versione il client non rimanda più al login quando la sessione è
+valida: se il profilo non è leggibile mostra un riquadro con il messaggio
+esatto del database e lo script da eseguire.

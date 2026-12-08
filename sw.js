@@ -1,5 +1,5 @@
 /* Service worker: cache dell'app shell, rete solo per Supabase/CDN. */
-const CACHE = "ondazero-v1";
+const CACHE = "ondazero-v3";
 
 const ASSETS = [
   "./",
@@ -57,26 +57,19 @@ self.addEventListener("fetch", (event) => {
   /* Supabase, CDN e altri host: sempre rete, mai cache */
   if (url.origin !== self.location.origin) return;
 
+  /* Rete prima, cache solo come riserva offline: così un aggiornamento del
+     codice (o della config.js con le chiavi Supabase) arriva subito. */
   event.respondWith(
-    caches.match(req).then((hit) => {
-      if (hit) {
-        /* aggiorna in background */
-        fetch(req)
-          .then((res) => {
-            if (res && res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
-          })
-          .catch(() => {});
-        return hit;
-      }
-      return fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match("./index.html"));
-    })
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(req).then((hit) => hit || caches.match("./index.html"))
+      )
   );
 });
