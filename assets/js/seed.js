@@ -24,17 +24,18 @@ export const SEED = {
     { id: 3, nome: "Emporio del Riciclo", tipo: "misto" }
   ],
 
+  /* acquisti_max_giorno = quante volte al giorno si può comprare l'oggetto */
   oggetto: [
-    { id: 1, negozio_id: 1, nome: "Lama al Plasma", descrizione: "Taglio ravvicinato, surriscaldamento rapido.", rarita: "raro", valore: 120, icona: "⚔️" },
-    { id: 2, negozio_id: 1, nome: "Fucile a Impulsi", descrizione: "Cadenza alta, ottimo contro ondate fitte.", rarita: "epico", valore: 260, icona: "🔫" },
-    { id: 3, negozio_id: 1, nome: "Scudo Cinetico", descrizione: "Assorbe i primi colpi di ogni ondata.", rarita: "non comune", valore: 90, icona: "🛡️" },
-    { id: 4, negozio_id: 2, nome: "Skin Neon Rider", descrizione: "Tuta fosforescente, visibile anche di notte.", rarita: "comune", valore: 60, icona: "🧥" },
-    { id: 5, negozio_id: 2, nome: "Skin Ghost Protocol", descrizione: "Firma termica azzerata.", rarita: "epico", valore: 180, icona: "👻" },
-    { id: 6, negozio_id: 3, nome: "Medikit", descrizione: "Ripristina 40 punti vita.", rarita: "comune", valore: 40, icona: "💉" },
-    { id: 7, negozio_id: 3, nome: "Granata EMP", descrizione: "Stordisce i nemici nell'area.", rarita: "raro", valore: 75, icona: "💣" },
-    { id: 8, negozio_id: 3, nome: "Overclock", descrizione: "Cadenza di fuoco raddoppiata per 10s.", rarita: "epico", valore: 150, icona: "⚡" },
-    { id: 9, negozio_id: 3, nome: "Drone Ricognitore", descrizione: "Mostra i nemici fuori schermo.", rarita: "raro", valore: 200, icona: "🛰️" },
-    { id: 10, negozio_id: 3, nome: "Nucleo Energetico", descrizione: "Frammento del reattore: energia pura.", rarita: "leggendario", valore: 400, icona: "🔮" }
+    { id: 1, negozio_id: 1, nome: "Lama al Plasma", descrizione: "Taglio ravvicinato, surriscaldamento rapido.", rarita: "raro", valore: 120, icona: "⚔️", acquisti_max_giorno: 1 },
+    { id: 2, negozio_id: 1, nome: "Fucile a Impulsi", descrizione: "Cadenza alta, ottimo contro ondate fitte.", rarita: "epico", valore: 260, icona: "🔫", acquisti_max_giorno: 1 },
+    { id: 3, negozio_id: 1, nome: "Scudo Cinetico", descrizione: "Assorbe i primi colpi di ogni ondata.", rarita: "non comune", valore: 90, icona: "🛡️", acquisti_max_giorno: 3 },
+    { id: 4, negozio_id: 2, nome: "Skin Neon Rider", descrizione: "Tuta fosforescente, visibile anche di notte.", rarita: "comune", valore: 60, icona: "🧥", acquisti_max_giorno: 2 },
+    { id: 5, negozio_id: 2, nome: "Skin Ghost Protocol", descrizione: "Firma termica azzerata.", rarita: "epico", valore: 180, icona: "👻", acquisti_max_giorno: 1 },
+    { id: 6, negozio_id: 3, nome: "Medikit", descrizione: "Ripristina 40 punti vita.", rarita: "comune", valore: 40, icona: "💉", acquisti_max_giorno: 5 },
+    { id: 7, negozio_id: 3, nome: "Granata EMP", descrizione: "Stordisce i nemici nell'area.", rarita: "raro", valore: 75, icona: "💣", acquisti_max_giorno: 3 },
+    { id: 8, negozio_id: 3, nome: "Overclock", descrizione: "Cadenza di fuoco raddoppiata per 10s.", rarita: "epico", valore: 150, icona: "⚡", acquisti_max_giorno: 2 },
+    { id: 9, negozio_id: 3, nome: "Drone Ricognitore", descrizione: "Mostra i nemici fuori schermo.", rarita: "raro", valore: 200, icona: "🛰️", acquisti_max_giorno: 2 },
+    { id: 10, negozio_id: 3, nome: "Nucleo Energetico", descrizione: "Frammento del reattore: energia pura.", rarita: "leggendario", valore: 400, icona: "🔮", acquisti_max_giorno: 1 }
   ],
 
   missione: [

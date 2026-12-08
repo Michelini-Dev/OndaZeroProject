@@ -4,7 +4,8 @@
  * NEMICO; mappa, missione e statistiche dagli altri dati del database.
  */
 import { db } from "./store.js";
-import { toast, num, durata } from "./ui.js";
+import { toast, num, durata, esc } from "./ui.js";
+import { effetto } from "./oggetti-uso.js";
 
 const canvas = document.getElementById("arena");
 const ctx = canvas.getContext("2d", { alpha: false });
@@ -30,7 +31,10 @@ const UI = {
   fineSub: document.getElementById("fine-sub"),
   fineEyebrow: document.getElementById("fine-eyebrow"),
   recap: document.getElementById("recap"),
-  finePremi: document.getElementById("fine-premi")
+  finePremi: document.getElementById("fine-premi"),
+  buffs: document.getElementById("buffs"),
+  oggettiBarra: document.getElementById("oggetti-barra"),
+  oggettiLista: document.getElementById("oggetti-lista")
 };
 
 const COLORI = {
@@ -111,7 +115,11 @@ if (!sessione) {
     kills: 0,
     points: 0,
     coins: 0,
-    nemiciAffrontati: new Set()
+    nemiciAffrontati: new Set(),
+    oggetti: [],
+    oggettiAttivi: new Set(),
+    inUso: new Set(),
+    buffs: { danno: 0, dannoMul: 1, cadenzaMul: 1, cadenzaT: 0, velMul: 1, scudo: 0, droneT: 0, slowMul: 1 }
   };
 
   const keys = new Set();
@@ -158,6 +166,9 @@ if (!sessione) {
     S.over = false;
     S.salvato = false;
     S.nemiciAffrontati = new Set();
+    S.oggettiAttivi = new Set();
+    S.inUso = new Set();
+    S.buffs = { danno: 0, dannoMul: 1, cadenzaMul: 1, cadenzaT: 0, velMul: 1, scudo: 0, droneT: 0, slowMul: 1 };
     S.cam.x = clamp(S.player.x - V.w / 2, 0, Math.max(0, S.world.w - V.w));
     S.cam.y = clamp(S.player.y - V.h / 2, 0, Math.max(0, S.world.h - V.h));
     aggiornaHUD(true);
@@ -165,6 +176,12 @@ if (!sessione) {
 
   async function avvia() {
     S.mappaId = Number(UI.selMappa.value) || S.mappaId;
+    try {
+      S.oggetti = await db.inventarioOggetti();
+    } catch (err) {
+      S.oggetti = [];
+      toast("Inventario non leggibile: " + (err.message || "errore di rete"), "error");
+    }
     nuovoStato();
     try {
       S.partitaId = await db.avviaPartita(S.mappaId);
@@ -177,6 +194,8 @@ if (!sessione) {
     UI.ovPausa.classList.add("hidden");
     S.running = true;
     S.last = performance.now();
+    UI.oggettiBarra.hidden = false;
+    renderOggetti();
     if (missione) {
       UI.objective.hidden = false;
       UI.objTitle.innerHTML = `🎯 ${missione.titolo} · <b>${num(missione.quantita_obiettivo)}</b> uccisioni`;
@@ -268,14 +287,14 @@ if (!sessione) {
     if (!target) return;
     const ang = Math.atan2(target.y - S.player.y, target.x - S.player.x);
     S.player.aim = ang;
-    S.player.fireCd = S.player.fireRate;
+    S.player.fireCd = cadenzaAttuale();
     S.player.flash = 0.07;
     S.bullets.push({
       x: S.player.x + Math.cos(ang) * (S.player.r + 6),
       y: S.player.y + Math.sin(ang) * (S.player.r + 6),
       vx: Math.cos(ang) * 880,
       vy: Math.sin(ang) * 880,
-      dmg: S.player.damage,
+      dmg: dannoAttuale(),
       life: 0.85
     });
   }
@@ -294,7 +313,149 @@ if (!sessione) {
       UI.objTitle.innerHTML = `🎯 ${missione.titolo} · ${fatto}/${obiettivo}${fatto >= obiettivo ? " ✓" : ""}`;
       UI.objBar.style.width = `${Math.round((fatto / obiettivo) * 100)}%`;
     }
+    if (UI.buffs) {
+      const attivi = [];
+      if (S.buffs.scudo > 0) attivi.push(`🛡️ ${Math.round(S.buffs.scudo)}`);
+      if (S.buffs.cadenzaT > 0) attivi.push(`⚡ ${Math.ceil(S.buffs.cadenzaT)}s`);
+      if (S.buffs.droneT > 0) attivi.push(`🛰️ ${Math.ceil(S.buffs.droneT)}s`);
+      UI.buffs.innerHTML = attivi.map((t) => `<span class="buff">${t}</span>`).join("");
+    }
     if (force) S.hudT = S.t;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* oggetti dell'inventario                                          */
+  /* ---------------------------------------------------------------- */
+  const cadenzaAttuale = () =>
+    S.player.fireRate / (S.buffs.cadenzaMul * (S.buffs.cadenzaT > 0 ? 2 : 1));
+  const dannoAttuale = () => (S.player.damage + S.buffs.danno) * S.buffs.dannoMul;
+
+  /** Copie dello stesso oggetto raggruppate: { chiave, nome, icona, ids[], oggetto }. */
+  function gruppiOggetti() {
+    const mappa = new Map();
+    for (const o of S.oggetti) {
+      const chiave = o.catalogo_id ?? o.id;
+      let g = mappa.get(chiave);
+      if (!g) {
+        g = { chiave, nome: o.nome, icona: o.icona, ids: [], oggetto: o };
+        mappa.set(chiave, g);
+      }
+      g.ids.push(Number(o.id));
+    }
+    return [...mappa.values()];
+  }
+
+  function renderOggetti() {
+    if (!UI.oggettiLista) return;
+    const gruppi = gruppiOggetti();
+    UI.oggettiLista.innerHTML = gruppi.length
+      ? gruppi.map((g, i) => {
+          const eff = effetto(g.oggetto);
+          const attivo = !eff.consumabile && S.oggettiAttivi.has(g.chiave);
+          const qta = g.ids.length > 1 ? `<span class="qta">×${g.ids.length}</span>` : "";
+          return `<button class="slot" data-oggetto="${g.ids[0]}" ${attivo ? "disabled" : ""} title="${esc(eff.usa)}">
+            <span class="k">${i + 1}</span>
+            <span class="ico">${esc(g.icona || "🎁")}${qta}</span>
+            <span class="nome">${esc(g.nome)}</span>
+            <span class="stato">${attivo ? "attivo" : eff.consumabile ? "usa" : "equipaggia"}</span>
+          </button>`;
+        }).join("")
+      : `<span class="hint">Inventario vuoto: compra oggetti nel negozio.</span>`;
+  }
+
+  function assegnaUccisione(e) {
+    e.dead = true;
+    S.kills += 1;
+    S.points += e.points;
+    S.coins += Math.max(1, Math.round(e.points / 3));
+    particelle(e.x, e.y, e.colore, 12, 200);
+    S.shake = Math.min(1, S.shake + 0.12);
+  }
+
+  /** Granata EMP: colpisce i nemici intorno al giocatore e li stordisce. */
+  function emp() {
+    for (const e of S.enemies) {
+      if (dist2(S.player.x, S.player.y, e.x, e.y) > 620 ** 2) continue;
+      e.hp -= 45;
+      e.stun = Math.max(e.stun || 0, 2.2);
+      particelle(e.x, e.y, "#38bdf8", 6, 170);
+      if (e.hp <= 0 && !e.dead) assegnaUccisione(e);
+    }
+    S.enemies = S.enemies.filter((e) => !e.dead);
+    S.shake = Math.min(1, S.shake + 0.35);
+  }
+
+  function applicaEffetto(o, eff) {
+    const b = S.buffs;
+    switch (eff.tipo) {
+      case "cura":
+        S.player.hp = Math.min(S.player.maxHp, S.player.hp + eff.valore);
+        break;
+      case "scudo":
+        b.scudo += eff.valore;
+        break;
+      case "danno":
+        b.danno += eff.valore;
+        break;
+      case "cadenza":
+        b.cadenzaMul *= 1 + eff.valore;
+        break;
+      case "cadenza_temp":
+        b.cadenzaT = Math.max(b.cadenzaT, eff.valore);
+        break;
+      case "velocita":
+        b.velMul *= 1 + eff.valore;
+        break;
+      case "rallenta":
+        b.slowMul *= 1 - eff.valore;
+        break;
+      case "emp":
+        emp();
+        break;
+      case "drone":
+        b.droneT = Math.max(b.droneT, eff.valore);
+        break;
+      case "nucleo":
+        S.player.hp = S.player.maxHp;
+        b.scudo += 60;
+        b.dannoMul *= 1.25;
+        break;
+    }
+    aggiornaHUD(true);
+  }
+
+  async function usaOggetto(id) {
+    if (!S.running || S.paused || S.over) return;
+    const o = S.oggetti.find((x) => Number(x.id) === Number(id));
+    if (!o || S.inUso.has(Number(id))) return;
+
+    const eff = effetto(o);
+    const chiave = o.catalogo_id ?? o.id;
+    if (!eff.consumabile && S.oggettiAttivi.has(chiave)) {
+      toast(`${o.nome}: già equipaggiato`, "");
+      return;
+    }
+    if (eff.tipo === "cura" && S.player.hp >= S.player.maxHp) {
+      toast(`${o.nome}: vita già al massimo`, "");
+      return;
+    }
+
+    S.inUso.add(Number(id));
+    try {
+      if (eff.consumabile) {
+        await db.usaOggetto(o.id);
+        S.oggetti = S.oggetti.filter((x) => Number(x.id) !== Number(id));
+      } else {
+        S.oggettiAttivi.add(chiave);
+      }
+      applicaEffetto(o, eff);
+      toast(`${o.icona || "🎁"} ${o.nome} · ${eff.usa}`, "ok");
+    } catch (err) {
+      toast(err.message || "Oggetto non utilizzabile", "error");
+    } finally {
+      S.inUso.delete(Number(id));
+      renderOggetti();
+    }
   }
 
   /* ---------------------------------------------------------------- */
@@ -305,6 +466,8 @@ if (!sessione) {
     S.player.fireCd -= dt;
     S.player.flash = Math.max(0, S.player.flash - dt);
     S.player.invuln = Math.max(0, S.player.invuln - dt);
+    S.buffs.cadenzaT = Math.max(0, S.buffs.cadenzaT - dt);
+    S.buffs.droneT = Math.max(0, S.buffs.droneT - dt);
 
     /* input */
     let dx = 0;
@@ -322,8 +485,8 @@ if (!sessione) {
       dx /= len;
       dy /= len;
     }
-    S.player.x = clamp(S.player.x + dx * S.player.speed * dt, S.player.r, S.world.w - S.player.r);
-    S.player.y = clamp(S.player.y + dy * S.player.speed * dt, S.player.r, S.world.h - S.player.r);
+    S.player.x = clamp(S.player.x + dx * S.player.speed * S.buffs.velMul * dt, S.player.r, S.world.w - S.player.r);
+    S.player.y = clamp(S.player.y + dy * S.player.speed * S.buffs.velMul * dt, S.player.r, S.world.h - S.player.r);
 
     if (S.player.fireCd <= 0) spara();
 
@@ -361,21 +524,32 @@ if (!sessione) {
     /* nemici */
     for (const e of S.enemies) {
       e.hitCd = Math.max(0, e.hitCd - dt);
+      e.stun = Math.max(0, (e.stun || 0) - dt);
+      if (e.stun > 0) continue;
       const ex = S.player.x - e.x;
       const ey = S.player.y - e.y;
       const d = Math.hypot(ex, ey) || 1;
       e.wob += dt * 3;
       const wobble = Math.sin(e.wob) * 0.25;
-      e.x += ((ex / d) - (ey / d) * wobble) * e.speed * dt;
-      e.y += ((ey / d) + (ex / d) * wobble) * e.speed * dt;
+      e.x += ((ex / d) - (ey / d) * wobble) * e.speed * S.buffs.slowMul * dt;
+      e.y += ((ey / d) + (ex / d) * wobble) * e.speed * S.buffs.slowMul * dt;
       e.x = clamp(e.x, e.r, S.world.w - e.r);
       e.y = clamp(e.y, e.r, S.world.h - e.r);
 
       if (d < e.r + S.player.r && e.hitCd === 0) {
         e.hitCd = 0.65;
-        S.player.hp -= e.dmg;
+        let danno = e.dmg;
+        if (S.buffs.scudo > 0) {
+          const assorbito = Math.min(S.buffs.scudo, danno);
+          S.buffs.scudo -= assorbito;
+          danno -= assorbito;
+          particelle(S.player.x, S.player.y, "#38bdf8", 10, 170);
+        }
+        if (danno > 0) {
+          S.player.hp -= danno;
+          particelle(S.player.x, S.player.y, "#ff5d5d", 8, 150);
+        }
         S.shake = Math.min(1, S.shake + 0.45);
-        particelle(S.player.x, S.player.y, "#ff5d5d", 8, 150);
         if (S.player.hp <= 0) {
           S.player.hp = 0;
           aggiornaHUD(true);
@@ -393,14 +567,7 @@ if (!sessione) {
           e.hp -= b.dmg;
           b.life = 0;
           particelle(b.x, b.y, e.colore, 3, 90);
-          if (e.hp <= 0) {
-            e.dead = true;
-            S.kills += 1;
-            S.points += e.points;
-            S.coins += Math.max(1, Math.round(e.points / 3));
-            particelle(e.x, e.y, e.colore, 12, 200);
-            S.shake = Math.min(1, S.shake + 0.12);
-          }
+          if (e.hp <= 0) assegnaUccisione(e);
           break;
         }
       }
@@ -529,6 +696,14 @@ if (!sessione) {
         ctx.fillStyle = e.colore;
         ctx.fillRect(e.x - w / 2, e.y - e.r - 12, w * (e.hp / e.maxHp), 4);
       }
+
+      if (S.buffs.droneT > 0) {
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r + 9, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(56,189,248,.9)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
     }
 
     /* proiettili */
@@ -613,6 +788,7 @@ if (!sessione) {
     if (S.over) return;
     S.over = true;
     S.running = false;
+    UI.oggettiBarra.hidden = true;
 
     const secondi = Math.round(S.t);
     let esito = null;
@@ -665,6 +841,11 @@ if (!sessione) {
   /* ---------------------------------------------------------------- */
   document.getElementById("btn-inizia").addEventListener("click", avvia);
 
+  UI.oggettiLista?.addEventListener("click", (e) => {
+    const slot = e.target.closest("button[data-oggetto]");
+    if (slot) usaOggetto(Number(slot.dataset.oggetto));
+  });
+
   document.getElementById("btn-rigioca").addEventListener("click", () => {
     UI.ovFine.classList.add("hidden");
     avvia();
@@ -690,6 +871,11 @@ if (!sessione) {
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
     if (k === "escape") {
       pausa();
+      return;
+    }
+    if (/^[1-9]$/.test(k)) {
+      const gruppo = gruppiOggetti()[Number(k) - 1];
+      if (!e.repeat && gruppo) usaOggetto(gruppo.ids[0]);
       return;
     }
     keys.add(k);

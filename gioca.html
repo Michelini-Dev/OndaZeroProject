@@ -31,10 +31,17 @@
         <div class="bar"><i id="hp-bar"></i></div>
       </div>
 
+      <div class="buffs" id="buffs"></div>
+
       <div class="objective" id="objective" hidden>
         <div id="obj-title">Obiettivo</div>
         <div class="progress"><i id="obj-bar" style="width:0%"></i></div>
       </div>
+    </div>
+
+    <div class="oggetti" id="oggetti-barra" hidden>
+      <div class="oggetti-cap">Oggetti in inventario · tasti <kbd>1</kbd>–<kbd>9</kbd> o tocca</div>
+      <div class="oggetti-lista" id="oggetti-lista"></div>
     </div>
 
     <!-- start -->
@@ -49,7 +56,8 @@
         </label>
         <p class="hint" style="margin-bottom:14px">
           <kbd>WASD</kbd> / <kbd>frecce</kbd> per muoverti · il colpo parte da solo verso il nemico più vicino ·
-          su telefono trascina il dito. Il record di ondata viene salvato nelle statistiche.
+          su telefono trascina il dito. Gli oggetti dell'inventario si usano con i tasti
+          <kbd>1</kbd>–<kbd>9</kbd> o toccandoli nella barra in basso.
         </p>
         <button class="btn primary block" id="btn-inizia">▶ Inizia partita</button>
         <a class="btn ghost block" href="./index.html" style="margin-top:10px">Torna alla home</a>

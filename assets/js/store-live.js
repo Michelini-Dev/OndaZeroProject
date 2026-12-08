@@ -253,14 +253,23 @@ export async function missione(id) {
 
 export async function oggettiNegozio() {
   const c = await sb();
-  const { data, error } = await c
+
+  /* La RPC calcola anche gli acquisti di oggi e il limite giornaliero. */
+  const { data, error } = await c.rpc("oggetti_negozio");
+  if (!error) return data || [];
+
+  /* database non ancora aggiornato: mostra almeno il catalogo */
+  if (error.code !== "PGRST202" && !/could not find the function/i.test(error.message || "")) {
+    throw new Error(traduci(error));
+  }
+  const { data: os, error: e2 } = await c
     .from("oggetto")
     .select("*, negozio(nome, tipo)")
     .is("inventario_id", null)
     .not("negozio_id", "is", null)
     .order("valore");
-  if (error) throw new Error(traduci(error));
-  return (data || []).map((o) => ({ ...o, negozio: uno(o.negozio) }));
+  if (e2) throw new Error(traduci(e2));
+  return (os || []).map((o) => ({ ...o, negozio: uno(o.negozio) }));
 }
 
 export async function inventarioOggetti() {
@@ -317,6 +326,14 @@ export async function compraOggetto(oggettoId) {
   if (error) throw new Error(traduci(error));
   const p = await profilo();
   return { acquistoId: data, monete: p.monete };
+}
+
+/* Consuma un oggetto dell'inventario (RPC usa_oggetto). */
+export async function usaOggetto(oggettoId) {
+  const c = await sb();
+  const { data, error } = await c.rpc("usa_oggetto", { p_oggetto: Number(oggettoId) });
+  if (error) throw new Error(traduci(error));
+  return data;
 }
 
 export async function reset() {

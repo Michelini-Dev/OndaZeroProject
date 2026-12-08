@@ -1,5 +1,5 @@
 /* Service worker: cache dell'app shell, rete solo per Supabase/CDN. */
-const CACHE = "ondazero-v3";
+const CACHE = "ondazero-v5";
 
 const ASSETS = [
   "./",

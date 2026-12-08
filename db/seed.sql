@@ -39,18 +39,19 @@ insert into nemico (id, partita_id, nome, tipo, salute, danno, velocita, punti_u
   (5, null, 'Colosso', 'boss', 420, 30, 32, 150)
 on conflict (id) do nothing;
 
--- inventario_id NULL = merce in vendita nel negozio
-insert into oggetto (id, inventario_id, negozio_id, nome, descrizione, rarita, valore, icona) overriding system value values
-  (1, null, 1, 'Lama al Plasma', 'Taglio ravvicinato, surriscaldamento rapido.', 'raro', 120, '⚔️'),
-  (2, null, 1, 'Fucile a Impulsi', 'Cadenza alta, ottimo contro ondate fitte.', 'epico', 260, '🔫'),
-  (3, null, 1, 'Scudo Cinetico', 'Assorbe i primi colpi di ogni ondata.', 'non comune', 90, '🛡️'),
-  (4, null, 2, 'Skin Neon Rider', 'Tuta fosforescente, visibile anche di notte.', 'comune', 60, '🧥'),
-  (5, null, 2, 'Skin Ghost Protocol', 'Firma termica azzerata.', 'epico', 180, '👻'),
-  (6, null, 3, 'Medikit', 'Ripristina 40 punti vita.', 'comune', 40, '💉'),
-  (7, null, 3, 'Granata EMP', 'Stordisce i nemici nell''area.', 'raro', 75, '💣'),
-  (8, null, 3, 'Overclock', 'Cadenza di fuoco raddoppiata per 10s.', 'epico', 150, '⚡'),
-  (9, null, 3, 'Drone Ricognitore', 'Mostra i nemici fuori schermo.', 'raro', 200, '🛰️'),
-  (10, null, 3, 'Nucleo Energetico', 'Frammento del reattore: energia pura.', 'leggendario', 400, '🔮')
+-- righe di catalogo: catalogo_id NULL, inventario_id NULL = merce in vendita
+-- acquisti_max_giorno = quante volte al giorno si può comprare il prodotto
+insert into oggetto (id, catalogo_id, inventario_id, negozio_id, nome, descrizione, rarita, valore, icona, acquisti_max_giorno) overriding system value values
+  (1, null, null, 1, 'Lama al Plasma', 'Taglio ravvicinato, surriscaldamento rapido.', 'raro', 120, '⚔️', 1),
+  (2, null, null, 1, 'Fucile a Impulsi', 'Cadenza alta, ottimo contro ondate fitte.', 'epico', 260, '🔫', 1),
+  (3, null, null, 1, 'Scudo Cinetico', 'Assorbe i primi colpi di ogni ondata.', 'non comune', 90, '🛡️', 3),
+  (4, null, null, 2, 'Skin Neon Rider', 'Tuta fosforescente, visibile anche di notte.', 'comune', 60, '🧥', 2),
+  (5, null, null, 2, 'Skin Ghost Protocol', 'Firma termica azzerata.', 'epico', 180, '👻', 1),
+  (6, null, null, 3, 'Medikit', 'Ripristina 40 punti vita.', 'comune', 40, '💉', 5),
+  (7, null, null, 3, 'Granata EMP', 'Stordisce i nemici nell''area.', 'raro', 75, '💣', 3),
+  (8, null, null, 3, 'Overclock', 'Cadenza di fuoco raddoppiata per 10s.', 'epico', 150, '⚡', 2),
+  (9, null, null, 3, 'Drone Ricognitore', 'Mostra i nemici fuori schermo.', 'raro', 200, '🛰️', 2),
+  (10, null, null, 3, 'Nucleo Energetico', 'Frammento del reattore: energia pura.', 'leggendario', 400, '🔮', 1)
 on conflict (id) do nothing;
 
 insert into offre (missione_id, oggetto_id, quantita) values

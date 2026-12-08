@@ -21,6 +21,7 @@
 -- drop function if exists avvia_partita(bigint);
 -- drop function if exists chiudi_partita(bigint, int, int, int, int, int, bigint, bigint[]);
 -- drop function if exists compra_oggetto(bigint);
+-- drop function if exists usa_oggetto(bigint);
 -- drop function if exists nuovo_giocatore();
 
 create extension if not exists pgcrypto;
@@ -129,17 +130,24 @@ create table if not exists nemico (
 -- Oggetti, negozi e acquisti (CONTIENE / VENDE / REGISTRA / ASSOCIA)
 -- ============================================================================
 
--- inventario_id NULL  → l'oggetto è in vendita in un negozio
--- inventario_id valore → l'oggetto è posseduto da quel giocatore
+-- Riga di catalogo: catalogo_id NULL, inventario_id NULL, negozio_id NOT NULL.
+-- Riga posseduta (copia): catalogo_id = oggetto di catalogo, inventario_id =
+-- proprietario. Ogni acquisto crea una copia, così lo stesso oggetto può
+-- essere comprato più volte senza sparire dal negozio per gli altri.
+-- acquisti_max_giorno: quante volte al giorno si può comprare quel prodotto;
+-- il conteggio usa le righe di ASSOCIA del giorno, quindi si azzera a
+-- mezzanotte senza bisogno di job programmati.
 create table if not exists oggetto (
-  id            bigint generated always as identity primary key,
-  inventario_id uuid   references inventario(giocatore_id) on delete cascade,
-  negozio_id    bigint references negozio(id) on delete set null,
-  nome          text not null,
-  descrizione   text,
-  rarita        rarita_oggetto not null default 'comune',
-  valore        int not null default 0 check (valore >= 0),
-  icona         text
+  id                  bigint generated always as identity primary key,
+  catalogo_id         bigint references oggetto(id) on delete set null,
+  inventario_id       uuid   references inventario(giocatore_id) on delete cascade,
+  negozio_id          bigint references negozio(id) on delete set null,
+  nome                text not null,
+  descrizione         text,
+  rarita              rarita_oggetto not null default 'comune',
+  valore              int not null default 0 check (valore >= 0),
+  icona               text,
+  acquisti_max_giorno int not null default 1 check (acquisti_max_giorno >= 0)
 );
 
 create table if not exists acquisto (
@@ -442,7 +450,11 @@ begin
         loop
           select count(*) into v_occ from oggetto where inventario_id = v_uid;
           if v_occ < coalesce(v_cap, 12) then
-            update oggetto set inventario_id = v_uid where id = r.id;
+            -- premio: una copia dell'oggetto, la riga di catalogo resta in vendita
+            insert into oggetto (catalogo_id, inventario_id, negozio_id, nome, descrizione, rarita, valore, icona)
+            select o.id, v_uid, o.negozio_id, o.nome, o.descrizione, o.rarita, o.valore, o.icona
+              from oggetto o
+             where o.id = r.id;
             v_premi := v_premi || jsonb_build_array(
               jsonb_build_object('nome', r.nome, 'icona', r.icona, 'assegnato', true));
           else
@@ -473,8 +485,8 @@ begin
   );
 end $$;
 
--- Acquisto atomico: saldo, capacità, riga ACQUISTO + ASSOCIA e passaggio
--- dell'oggetto all'inventario.
+-- Acquisto atomico: saldo, capacità, limite giornaliero, riga ACQUISTO +
+-- ASSOCIA e creazione della copia posseduta dall'acquirente.
 create or replace function public.compra_oggetto(p_oggetto bigint)
 returns bigint
 language plpgsql
@@ -489,18 +501,33 @@ declare
   v_cap     int;
   v_occ     int;
   v_acq     bigint;
+  v_max     int;
+  v_oggi    int;
 begin
   if v_uid is null then raise exception 'Non autenticato'; end if;
 
-  select valore, negozio_id, inventario_id
-    into v_prezzo, v_negozio, v_owner
+  select valore, negozio_id, inventario_id, acquisti_max_giorno
+    into v_prezzo, v_negozio, v_owner, v_max
     from oggetto
-   where id = p_oggetto
+   where id = p_oggetto and catalogo_id is null
    for update;
 
   if not found then raise exception 'Oggetto inesistente'; end if;
   if v_owner is not null then raise exception 'Oggetto non in vendita'; end if;
   if v_negozio is null then raise exception 'Oggetto senza negozio'; end if;
+
+  -- acquisti di oggi per questo prodotto (si azzera a mezzanotte)
+  select coalesce(sum(a.quantita), 0)
+    into v_oggi
+    from associa a
+    join acquisto c on c.id = a.acquisto_id
+   where c.giocatore_id = v_uid
+     and c.data_acquisto = current_date
+     and a.oggetto_id = p_oggetto;
+
+  if v_oggi >= coalesce(v_max, 1) then
+    raise exception 'Limite giornaliero raggiunto (% acquisti). Torna domani.', coalesce(v_max, 1);
+  end if;
 
   select capacita into v_cap from inventario where giocatore_id = v_uid;
   if not found then
@@ -523,10 +550,82 @@ begin
   insert into associa (acquisto_id, oggetto_id, quantita, prezzo_unitario)
   values (v_acq, p_oggetto, 1, v_prezzo);
 
-  update oggetto set inventario_id = v_uid where id = p_oggetto;
+  -- copia posseduta: la riga di catalogo resta in vendita
+  insert into oggetto (catalogo_id, inventario_id, negozio_id, nome, descrizione, rarita, valore, icona)
+  select o.id, v_uid, o.negozio_id, o.nome, o.descrizione, o.rarita, o.valore, o.icona
+    from oggetto o
+   where o.id = p_oggetto;
 
   return v_acq;
 end $$;
+
+-- Consuma un oggetto dell'inventario durante la partita.
+-- L'oggetto esce dall'inventario e non torna in vendita (inventario_id e
+-- negozio_id tornano NULL): gli oggetti equipaggiabili (armi, skin) non
+-- passano da qui e restano nell'inventario.
+create or replace function public.usa_oggetto(p_oggetto bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  r     record;
+begin
+  if v_uid is null then raise exception 'Non autenticato'; end if;
+
+  select id, nome
+    into r
+    from oggetto
+   where id = p_oggetto and inventario_id = v_uid
+   for update;
+
+  if not found then raise exception 'Oggetto non presente in inventario'; end if;
+
+  update oggetto
+     set inventario_id = null,
+         negozio_id    = null
+   where id = p_oggetto;
+
+  return jsonb_build_object('id', r.id, 'nome', r.nome);
+end $$;
+
+-- Vetrina del negozio per il giocatore collegato: catalogo in vendita con
+-- quanti acquisti ha già fatto oggi e il limite giornaliero.
+create or replace function public.oggetti_negozio()
+returns jsonb
+language sql
+security definer
+set search_path = public
+as $$
+  select coalesce(jsonb_agg(riga order by (riga->>'valore')::int), '[]'::jsonb)
+    from (
+      select jsonb_build_object(
+        'id', o.id,
+        'nome', o.nome,
+        'descrizione', o.descrizione,
+        'rarita', o.rarita,
+        'valore', o.valore,
+        'icona', o.icona,
+        'negozio_id', o.negozio_id,
+        'acquisti_max_giorno', o.acquisti_max_giorno,
+        'comprati_oggi', coalesce((
+          select sum(a.quantita)
+            from associa a
+            join acquisto c on c.id = a.acquisto_id
+           where c.giocatore_id = auth.uid()
+             and c.data_acquisto = current_date
+             and a.oggetto_id = o.id), 0),
+        'negozio', jsonb_build_object('nome', n.nome, 'tipo', n.tipo)
+      ) as riga
+        from oggetto o
+        left join negozio n on n.id = o.negozio_id
+       where o.catalogo_id is null
+         and o.inventario_id is null
+         and o.negozio_id is not null
+    ) t;
+$$;
 
 -- ============================================================================
 -- Row Level Security

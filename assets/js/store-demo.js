@@ -29,7 +29,7 @@ function bootstrap() {
   d.svolge = [];
   d.associa = [];
   d.gruppo = d.gruppo.map((g) => ({ ...g, data_creazione: now() }));
-  d.oggetto = d.oggetto.map((o) => ({ ...o, inventario_id: null }));
+  d.oggetto = d.oggetto.map((o) => ({ ...o, catalogo_id: null, inventario_id: null }));
   d.nemico = d.nemico.map((n) => ({ ...n }));
   return d;
 }
@@ -48,7 +48,33 @@ function carica() {
     db = bootstrap();
     salva();
   }
+  aggiornaCatalogo(db);
   return db;
+}
+
+/** Completa i dati di un vecchio salvataggio locale (limiti giornalieri). */
+function aggiornaCatalogo(d) {
+  for (const o of d.oggetto || []) {
+    if (o.catalogo_id === undefined) o.catalogo_id = null;
+    if (o.catalogo_id === null && o.acquisti_max_giorno == null) {
+      const base = SEED.oggetto.find((s) => s.nome === o.nome);
+      o.acquisti_max_giorno = base?.acquisti_max_giorno ?? 1;
+    }
+  }
+}
+
+const oggi = () => new Date().toISOString().slice(0, 10);
+
+/** Acquisti già fatti oggi per un prodotto di catalogo. */
+function compratiOggi(d, catalogoId) {
+  const acquistiOggi = new Set(
+    d.acquisto
+      .filter((a) => a.giocatore_id === UTENTE && String(a.data_acquisto).slice(0, 10) === oggi())
+      .map((a) => a.id)
+  );
+  return d.associa
+    .filter((a) => acquistiOggi.has(a.acquisto_id) && Number(a.oggetto_id) === Number(catalogoId))
+    .reduce((s, a) => s + (Number(a.quantita) || 1), 0);
 }
 
 function giocatore() {
@@ -173,8 +199,18 @@ export async function missione(id) {
 export async function oggettiNegozio() {
   const d = carica();
   return d.oggetto
-    .filter((o) => o.negozio_id != null && o.inventario_id == null)
-    .map((o) => ({ ...o, negozio: d.negozio.find((n) => n.id === o.negozio_id) || null }))
+    .filter((o) => o.catalogo_id == null && o.negozio_id != null && o.inventario_id == null)
+    .map((o) => {
+      const max = Math.max(1, Number(o.acquisti_max_giorno ?? 1));
+      const comprati = compratiOggi(d, o.id);
+      return {
+        ...o,
+        negozio: d.negozio.find((n) => n.id === o.negozio_id) || null,
+        acquisti_max_giorno: max,
+        comprati_oggi: comprati,
+        rimasti: Math.max(0, max - comprati)
+      };
+    })
     .sort((a, b) => a.valore - b.valore);
 }
 
@@ -263,15 +299,27 @@ export async function chiudiPartita({ partitaId, durata, ondata, uccisioni, punt
     d.nemico.push({ ...tipo, id: nextId(d.nemico), partita_id: partitaId });
   }
 
-  /* premio in oggetti: entrano nell'inventario se c'è spazio */
+  /* premio in oggetti: una copia entra nell'inventario se c'è spazio */
   const premi = [];
   for (const oid of premioOggetti) {
     const liberi = d.oggetto.filter((o) => o.inventario_id === UTENTE).length;
     const o = d.oggetto.find((x) => x.id === oid);
     if (!o) continue;
     if (liberi < cap) {
-      o.inventario_id = UTENTE;
-      premi.push({ ...o, assegnato: true });
+      const copia = {
+        id: nextId(d.oggetto),
+        catalogo_id: o.catalogo_id ?? o.id,
+        inventario_id: UTENTE,
+        negozio_id: o.negozio_id,
+        nome: o.nome,
+        descrizione: o.descrizione,
+        rarita: o.rarita,
+        valore: o.valore,
+        icona: o.icona,
+        acquisti_max_giorno: 1
+      };
+      d.oggetto.push(copia);
+      premi.push({ ...copia, assegnato: true });
     } else {
       premi.push({ ...o, assegnato: false });
     }
@@ -295,8 +343,13 @@ export async function compraOggetto(oggettoId) {
   const g = giocatore();
   const inv = inventario();
   const o = d.oggetto.find((x) => x.id === Number(oggettoId));
-  if (!o) throw new Error("Oggetto inesistente.");
+  if (!o || o.catalogo_id != null) throw new Error("Oggetto inesistente.");
   if (o.inventario_id) throw new Error("Oggetto già venduto.");
+
+  const max = Math.max(1, Number(o.acquisti_max_giorno ?? 1));
+  const comprati = compratiOggi(d, o.id);
+  if (comprati >= max) throw new Error(`Limite giornaliero raggiunto (${max}). Torna domani.`);
+
   if (g.monete < o.valore) throw new Error("Monete insufficienti.");
   const occupati = d.oggetto.filter((x) => x.inventario_id === UTENTE).length;
   if (occupati >= inv.capacita) throw new Error(`Inventario pieno (${inv.capacita} slot).`);
@@ -305,9 +358,35 @@ export async function compraOggetto(oggettoId) {
   const acq = { id: nextId(d.acquisto), giocatore_id: UTENTE, negozio_id: o.negozio_id, data_acquisto: now().slice(0, 10), ora_acquisto: now().slice(11, 19) };
   d.acquisto.push(acq);
   d.associa.push({ acquisto_id: acq.id, oggetto_id: o.id, quantita: 1, prezzo_unitario: o.valore });
-  o.inventario_id = UTENTE;
+
+  /* copia posseduta: la riga di catalogo resta in vendita */
+  const copia = {
+    id: nextId(d.oggetto),
+    catalogo_id: o.id,
+    inventario_id: UTENTE,
+    negozio_id: o.negozio_id,
+    nome: o.nome,
+    descrizione: o.descrizione,
+    rarita: o.rarita,
+    valore: o.valore,
+    icona: o.icona,
+    acquisti_max_giorno: 1
+  };
+  d.oggetto.push(copia);
   salva();
   return { acquistoId: acq.id, monete: g.monete };
+}
+
+/* Consuma un oggetto dell'inventario: esce dall'inventario e non torna in vendita. */
+export async function usaOggetto(oggettoId) {
+  const d = carica();
+  const o = d.oggetto.find((x) => x.id === Number(oggettoId));
+  if (!o) throw new Error("Oggetto inesistente.");
+  if (o.inventario_id !== UTENTE) throw new Error("Oggetto non presente in inventario.");
+  o.inventario_id = null;
+  o.negozio_id = null;
+  salva();
+  return { id: o.id, nome: o.nome };
 }
 
 export async function reset() {

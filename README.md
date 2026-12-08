@@ -49,12 +49,15 @@ repo/
 │       ├── store-live.js       # livello dati Supabase (PostgREST + RPC)
 │       ├── seed.js             # dati demo (uguali a db/seed.sql)
 │       ├── ui.js, pwa.js       # shell UI, toast, service worker
+│       ├── oggetti-uso.js      # effetti degli oggetti usabili in partita
 │       ├── pagina-*.js         # logica di ogni pagina
 │       └── game.js             # motore del gioco (canvas 2D)
 └── db/
     ├── schema.sql              # tabelle, indici, RPC, RLS, GRANT
     ├── seed.sql                # dati di esempio
     ├── fix-permessi.sql        # riparazione dei GRANT (vedi §9)
+    ├── uso-oggetti.sql         # RPC usa_oggetto per i database già creati
+    ├── limiti-giornalieri.sql  # scorte giornaliere e copie possedute
     └── schemaER.png            # diagramma E/R del progetto
 ```
 
@@ -78,6 +81,10 @@ Con VS Code va benissimo anche l'estensione *Live Server*.
 1. Crea un progetto su <https://supabase.com> (piano free).
 2. **SQL Editor → New query**: incolla tutto `db/schema.sql` → *Run*.
 3. Crea una seconda query con `db/seed.sql` → *Run*.
+
+   Se il database esisteva già da una versione precedente, esegui anche
+   `db/limiti-giornalieri.sql` (scorte giornaliere e copie degli oggetti).
+
 4. **Project Settings → API**: copia *Project URL* e *anon public key* e
    incollali in `assets/js/config.js`:
 
@@ -101,8 +108,10 @@ policy RLS. Non usare mai la chiave `service_role` nel frontend.
 - RLS attiva su tutte le tabelle: il client può solo **leggere** il catalogo
   (mappe, missioni, negozi, oggetti) e i propri dati.
 - Ogni scrittura passa da una funzione `security definer` che verifica
-  `auth.uid()`: `avvia_partita`, `chiudi_partita`, `compra_oggetto`. Così le
-  monete non si possono modificare dalla console del browser.
+  `auth.uid()`: `avvia_partita`, `chiudi_partita`, `compra_oggetto`,
+  `usa_oggetto`. Così le monete e l'inventario non si possono modificare dalla
+  console del browser. `oggetti_negozio()` è la RPC di sola lettura che
+  restituisce la vetrina con gli acquisti già fatti oggi.
 - Il profilo viene creato da un trigger su `auth.users` (giocatore +
   statistiche + inventario), quindi la password non viene mai salvata in una
   tabella del gioco.
@@ -161,6 +170,19 @@ funzionano sia nella radice di Vercel sia nella sottocartella di GitHub Pages.
 - **Parametri dei nemici**: vita, danno, velocità e punti arrivano dalla tabella
   `NEMICO` (le righe con `partita_id NULL` sono il catalogo): cambiare il
   database cambia il gioco, senza toccare il codice.
+- **Negozio con scorte giornaliere**: ogni prodotto ha un limite di acquisti al
+  giorno (`OGGETTO.acquisti_max_giorno`: Medikit 5, Granata EMP e Scudo 3,
+  Overclock/Drone/Skin Neon 2, armi e oggetti leggendari 1). Ogni acquisto crea
+  una copia posseduta, quindi il prodotto resta in vetrina e si può ricomprare
+  fino al limite; il conteggio usa le righe di `ASSOCIA` di oggi, quindi a
+  mezzanotte riparte da solo senza job programmati.
+- **Oggetti in partita**: la barra in basso mostra l'inventario; si usano con i
+  tasti `1`–`9` o toccandoli. I consumabili (Medikit, Scudo Cinetico, Granata
+  EMP, Overclock, Drone, Nucleo) vengono consumati nel database con la RPC
+  `usa_oggetto` ed escono dall'inventario; armi e skin si equipaggiano per la
+  partita e restano nell'inventario. Gli effetti sono definiti in
+  `assets/js/oggetti-uso.js`, quindi il resto del gioco non cambia se aggiungi
+  un oggetto al catalogo (senza effetto specifico cura 15 vita).
 
 ## 7. Modello dati (riepilogo)
 
@@ -176,7 +198,7 @@ statistiche(giocatore_id→giocatore, partite_giocate, uccisioni_totali, morti_t
 inventario(giocatore_id→giocatore, capacita)
 partita(id, gruppo_id→gruppo, mappa_id→mappa, data_inizio, durata_sec, ondata)
 nemico(id, partita_id→partita, nome, tipo, salute, danno, velocita, punti_uccisione)
-oggetto(id, inventario_id→inventario, negozio_id→negozio, nome, descrizione, rarita, valore, icona)
+oggetto(id, catalogo_id→oggetto, inventario_id→inventario, negozio_id→negozio, nome, descrizione, rarita, valore, icona, acquisti_max_giorno)
 acquisto(id, giocatore_id→giocatore, negozio_id→negozio, data_acquisto, ora_acquisto)
 svolge(giocatore_id, missione_id, completata, progresso, data_svolgimento)      -- N:M
 associa(acquisto_id, oggetto_id, quantita, prezzo_unitario)                     -- N:M
@@ -185,7 +207,10 @@ offre(missione_id, oggetto_id, quantita)                                        
 
 I 1:1 (`HA`, `POSSEDE`) sono realizzati con la chiave primaria condivisa
 (`statistiche.giocatore_id`, `inventario.giocatore_id`); i 1:N con una FK sul
-lato "molti".
+lato "molti". In `OGGETTO` le righe di catalogo hanno `catalogo_id NULL`,
+`inventario_id NULL` e `negozio_id` valorizzato; ogni esemplare posseduto è una
+riga con `catalogo_id` = prodotto e `inventario_id` = proprietario, così lo
+stesso oggetto può essere comprato più volte senza uscire dalla vetrina.
 
 ## 8. Cosa manca / prossimi passi
 
@@ -198,8 +223,7 @@ lato "molti".
   (`partita_nemico`).
 - Idee pronte ma non implementate: classifica tra gilde (`PARTITA` e
   `STATISTICHE` ci sono già), invito ai gruppi con `codice_invito`, realtime
-  per la lobby (`supabase.channel`), acquisto di consumabili che modificano la
-  partita.
+  per la lobby (`supabase.channel`).
 
 ## 9. Se qualcosa non funziona
 
@@ -208,6 +232,8 @@ lato "molti".
 | Dopo il login si torna subito alla pagina di accesso | mancano i GRANT per `anon`/`authenticated`: PostgREST risponde `42501 permission denied` e il profilo risulta illeggibile | esegui `db/fix-permessi.sql` nello SQL Editor (oppure rifai `db/schema.sql`) |
 | “Profilo giocatore non disponibile” | l'account esiste in `auth.users` ma non ha la riga in `giocatore` (creato prima dello schema, o trigger assente) | riesegui `db/schema.sql`: `assicura_profilo()` la crea al primo accesso |
 | “Funzione mancante sul database” | schema non aggiornato | riesegui `db/schema.sql` |
+| Usare un oggetto consumabile dà “Funzione mancante sul database” | il database è stato creato prima della funzione `usa_oggetto` | esegui `db/uso-oggetti.sql` nello SQL Editor (oppure rifai `db/schema.sql`) |
+| Il negozio non mostra “x/y oggi” o l'acquisto parla di `acquisti_max_giorno` | database creato prima dei limiti giornalieri | esegui `db/limiti-giornalieri.sql` nello SQL Editor |
 | “Tabelle mancanti” | schema mai eseguito | esegui `db/schema.sql` e poi `db/seed.sql` |
 | “Email not confirmed” al login | conferma email attiva | Authentication → Providers → Email → disattiva *Confirm email* (solo per le prove) |
 | Il sito sembra usare codice vecchio | il browser tiene un service worker precedente | ricarica due volte, oppure DevTools → Application → Service Workers → *Unregister* |

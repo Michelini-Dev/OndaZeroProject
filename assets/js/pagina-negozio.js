@@ -42,8 +42,17 @@ if (p) {
 
     vetrina.innerHTML = lista.length
       ? lista.map((o) => {
-          const puoi = p.monete >= o.valore && !pieno;
-          const motivo = pieno ? "Inventario pieno" : p.monete < o.valore ? "Monete insufficienti" : "";
+          const max = Math.max(1, Number(o.acquisti_max_giorno ?? 1));
+          const rimasti = Math.max(0, max - Number(o.comprati_oggi ?? 0));
+          const esaurito = rimasti === 0;
+          const puoi = p.monete >= o.valore && !pieno && !esaurito;
+          const motivo = esaurito
+            ? "Esaurito per oggi"
+            : pieno
+              ? "Inventario pieno"
+              : p.monete < o.valore
+                ? "Monete insufficienti"
+                : "";
           return `
             <div class="card">
               <div class="card-top">
@@ -52,6 +61,7 @@ if (p) {
               </div>
               <div class="meta">
                 <span>🏪 <b>${esc(o.negozio?.nome || "—")}</b></span>
+                <span title="Acquisti possibili oggi">📦 <b>${rimasti}</b>/${max} oggi</span>
                 ${badge(o.rarita)}
               </div>
               <div class="spread" style="margin-top:14px">

@@ -338,6 +338,84 @@ canvas#arena { display: block; width: 100%; height: 100%; touch-action: none; }
 .hp-wrap .bar > i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff5d5d, #ff9f43); transition: width .18s linear; }
 .hp-wrap .hp-label { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
 
+.buffs { display: flex; gap: 6px; flex-wrap: wrap; }
+.buffs .buff {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(9, 14, 22, .78);
+  border: 1px solid var(--line);
+  color: var(--accent-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.oggetti {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 10;
+  width: min(900px, calc(100% - 24px));
+  background: rgba(9, 14, 22, .84);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 8px 10px 6px;
+  backdrop-filter: blur(10px);
+}
+.oggetti[hidden] { display: none; }
+.oggetti-cap {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--muted);
+  margin: 0 2px 6px;
+}
+.oggetti-lista { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.oggetti .slot {
+  position: relative;
+  flex: 0 0 auto;
+  width: 96px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 6px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.oggetti .slot:hover:not(:disabled) { border-color: var(--accent); background: var(--panel-2); }
+.oggetti .slot:disabled { opacity: .55; cursor: default; }
+.oggetti .slot .k {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 10px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.oggetti .slot .ico { position: relative; font-size: 22px; line-height: 1.1; }
+.oggetti .slot .qta {
+  position: absolute;
+  right: -10px;
+  bottom: -6px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #04140d;
+}
+.oggetti .slot .nome { font-size: 10.5px; font-weight: 700; text-align: center; line-height: 1.15; }
+.oggetti .slot .stato { font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+.oggetti .hint { padding: 8px 2px; }
+
 .objective {
   pointer-events: auto;
   max-width: 320px;
