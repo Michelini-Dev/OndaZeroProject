@@ -66,8 +66,8 @@ Serve solo un server statico (i moduli ES non funzionano da `file://`):
 
 ```bash
 cd repo
-python -m http.server 8080
-# poi apri http://localhost:8080
+python -m http.server 8000
+# poi apri http://localhost:8000
 ```
 
 Con VS Code va benissimo anche l'estensione *Live Server*.
