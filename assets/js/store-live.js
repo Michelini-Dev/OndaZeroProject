@@ -58,6 +58,42 @@ async function leggiProfilo(id) {
     .maybeSingle();
 }
 
+/**
+ * Lettura di riserva, senza embedding: se PostgREST non riesce a risolvere le
+ * relazioni, il profilo si compone con tre query separate.
+ */
+async function profiloSemplice(id) {
+  const c = await sb();
+  const { data, error } = await c.from("giocatore").select("*").eq("id", id).maybeSingle();
+  if (error || !data) return { data: null, error };
+
+  const [st, inv, gr] = await Promise.all([
+    c.from("statistiche").select("*").eq("giocatore_id", id).maybeSingle(),
+    c.from("inventario").select("*").eq("giocatore_id", id).maybeSingle(),
+    data.gruppo_id
+      ? c.from("gruppo").select("nome, codice_invito, membri_max").eq("id", data.gruppo_id).maybeSingle()
+      : Promise.resolve({ data: null })
+  ]);
+
+  return {
+    data: {
+      ...data,
+      statistiche: st.data ? [st.data] : [],
+      inventario: inv.data ? [inv.data] : [],
+      gruppo: gr.data || null
+    },
+    error: st.error || inv.error || null
+  };
+}
+
+/** Legge il profilo, con la variante semplificata come riserva. */
+async function leggiProfiloRobusto(id) {
+  const lettura = await leggiProfilo(id);
+  if (!lettura.error) return lettura;
+  const semplice = await profiloSemplice(id);
+  return semplice.error ? lettura : semplice;
+}
+
 /** Crea sul server le righe mancanti (giocatore, statistiche, inventario). */
 async function assicuraProfilo() {
   const c = await sb();
@@ -80,7 +116,7 @@ export async function sessione() {
     "giocatore";
 
   try {
-    const { data: riga } = await leggiProfilo(utente.id);
+    const { data: riga } = await leggiProfiloRobusto(utente.id);
     if (riga?.username) {
       username = riga.username;
     } else {
@@ -126,7 +162,7 @@ export async function profilo() {
   const id = await uid();
   if (!id) throw new Error("Sessione non valida: accedi di nuovo.");
 
-  let lettura = await leggiProfilo(id);
+  let lettura = await leggiProfiloRobusto(id);
 
   /* profilo assente o non leggibile: prova a crearlo/ripararlo, poi rileggi */
   if (lettura.error || !lettura.data) {
@@ -135,7 +171,7 @@ export async function profilo() {
     } catch (err) {
       if (!lettura.error) lettura = { data: null, error: err };
     }
-    lettura = await leggiProfilo(id);
+    lettura = await leggiProfiloRobusto(id);
   }
 
   if (lettura.error) throw new Error(traduci(lettura.error));
