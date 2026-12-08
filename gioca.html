@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Onda Zero · Arena</title>
+  <meta name="theme-color" content="#04070c">
+  <meta name="description" content="Arena survival di Onda Zero: sopravvivi alle ondate, accumula monete, completa le missioni.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./assets/css/style.css">
+</head>
+<body>
+  <div class="game-shell">
+    <canvas id="arena"></canvas>
+
+    <div class="hud">
+      <div class="hud-top">
+        <div class="hud-box wave"><span class="k">Ondata</span><span class="v" id="h-ondata">1</span></div>
+        <div class="hud-box"><span class="k">Uccisi</span><span class="v" id="h-uccisi">0</span></div>
+        <div class="hud-box coins"><span class="k">Monete</span><span class="v" id="h-monete">0</span></div>
+        <div class="hud-box"><span class="k">Tempo</span><span class="v" id="h-tempo">0:00</span></div>
+        <div class="hud-spacer"></div>
+        <button class="hud-box" id="btn-pausa" title="Pausa">❚❚</button>
+        <button class="hud-box" id="btn-esci" title="Termina partita">✕</button>
+      </div>
+
+      <div class="hp-wrap">
+        <div class="hp-label">Vita <span id="hp-num">100</span></div>
+        <div class="bar"><i id="hp-bar"></i></div>
+      </div>
+
+      <div class="objective" id="objective" hidden>
+        <div id="obj-title">Obiettivo</div>
+        <div class="progress"><i id="obj-bar" style="width:0%"></i></div>
+      </div>
+    </div>
+
+    <!-- start -->
+    <div class="overlay" id="ovvio-start">
+      <div class="panel">
+        <div class="eyebrow">Arena survival</div>
+        <h2>Onda Zero</h2>
+        <p id="start-sub">Scegli la mappa e sopravvivi il più possibile.</p>
+        <label class="field">
+          <span>Mappa</span>
+          <select id="sel-mappa"></select>
+        </label>
+        <p class="hint" style="margin-bottom:14px">
+          <kbd>WASD</kbd> / <kbd>frecce</kbd> per muoverti · il colpo parte da solo verso il nemico più vicino ·
+          su telefono trascina il dito. Il record di ondata viene salvato nelle statistiche.
+        </p>
+        <button class="btn primary block" id="btn-inizia">▶ Inizia partita</button>
+        <a class="btn ghost block" href="./index.html" style="margin-top:10px">Torna alla home</a>
+      </div>
+    </div>
+
+    <!-- pausa -->
+    <div class="overlay hidden" id="ovvio-pausa">
+      <div class="panel">
+        <h2>Pausa</h2>
+        <p>La partita è sospesa.</p>
+        <button class="btn primary block" id="btn-riprendi">Continua</button>
+        <button class="btn danger block" id="btn-termina" style="margin-top:10px">Termina e salva</button>
+      </div>
+    </div>
+
+    <!-- fine -->
+    <div class="overlay hidden" id="ovvio-fine">
+      <div class="panel">
+        <div class="eyebrow" id="fine-eyebrow">Partita conclusa</div>
+        <h2 id="fine-titolo">Fine partita</h2>
+        <p id="fine-sub"></p>
+        <div class="recap-grid" id="recap"></div>
+        <div id="fine-premi"></div>
+        <button class="btn primary block" id="btn-rigioca">↻ Rigioca</button>
+        <a class="btn block" href="./missioni.html" style="margin-top:10px">Missioni</a>
+        <a class="btn ghost block" href="./index.html" style="margin-top:10px">Home</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <script type="module" src="./assets/js/pwa.js"></script>
+  <script type="module" src="./assets/js/game.js"></script>
+</body>
+</html>

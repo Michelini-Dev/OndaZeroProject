@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Onda Zero · Home</title>
+  <meta name="theme-color" content="#070a10">
+  <meta name="description" content="Onda Zero: arena survival PWA collegata a un database Supabase (giocatori, missioni, negozio, inventario, partite).">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./assets/css/style.css">
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+
+  <main class="container">
+    <section class="page-head">
+      <div class="eyebrow">Arena survival · PWA</div>
+      <h1>Ciao, <span id="hero-nome">caricamento…</span></h1>
+      <p id="hero-sub">Recupero del profilo…</p>
+      <div class="row" style="margin-top:18px">
+        <a class="btn primary" href="./gioca.html">▶ Gioca un'ondata</a>
+        <a class="btn" href="./missioni.html">✦ Missioni</a>
+        <a class="btn ghost" href="./negozio.html">◈ Negozio</a>
+      </div>
+    </section>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="section-title"><h2>Missioni attive</h2><span id="missioni-hint"></span></div>
+    <div class="grid" id="missioni-attive"></div>
+
+    <div class="section-title"><h2>Dal negozio</h2><span>oggetti in vendita</span></div>
+    <div class="grid" id="vetrina"></div>
+
+    <div class="section-title"><h2>Profilo e gilda</h2></div>
+    <div class="grid" id="profilo"></div>
+  </main>
+
+  <nav class="bottom-nav" id="app-nav"></nav>
+  <div id="toast"></div>
+  <script type="module" src="./assets/js/pwa.js"></script>
+  <script type="module" src="./assets/js/pagina-home.js"></script>
+</body>
+</html>

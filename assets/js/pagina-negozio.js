@@ -1,0 +1,85 @@
+import { db } from "./store.js";
+import { shell, num, barra, esc, badge, toast } from "./ui.js";
+
+const p = await shell("negozio");
+
+if (p) {
+  const vetrina = document.getElementById("vetrina");
+  const saldo = document.getElementById("saldo");
+  const q = document.getElementById("q");
+  const fNegozio = document.getElementById("f-negozio");
+
+  let oggetti = [];
+  try {
+    oggetti = await db.oggettiNegozio();
+  } catch (err) {
+    vetrina.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+  }
+
+  saldo.innerHTML = `Hai <b>${num(p.monete)}</b> monete · inventario ${num(p.occupati)}/${num(p.capacita)} slot`;
+
+  const negozi = new Map();
+  oggetti.forEach((o) => {
+    if (o.negozio) negozi.set(o.negozio.nome, o.negozio.nome);
+  });
+  negozi.forEach((nome) => {
+    const opt = document.createElement("option");
+    opt.value = nome;
+    opt.textContent = nome;
+    fNegozio.appendChild(opt);
+  });
+
+  function render() {
+    const testo = q.value.trim().toLowerCase();
+    const negozio = fNegozio.value;
+    const lista = oggetti.filter((o) => {
+      const matchTesto = !testo || String(o.nome).toLowerCase().includes(testo) || String(o.descrizione || "").toLowerCase().includes(testo);
+      const matchNegozio = !negozio || o.negozio?.nome === negozio;
+      return matchTesto && matchNegozio;
+    });
+
+    const pieno = p.occupati >= p.capacita;
+
+    vetrina.innerHTML = lista.length
+      ? lista.map((o) => {
+          const puoi = p.monete >= o.valore && !pieno;
+          const motivo = pieno ? "Inventario pieno" : p.monete < o.valore ? "Monete insufficienti" : "";
+          return `
+            <div class="card">
+              <div class="card-top">
+                <div><h3>${esc(o.nome)}</h3><p>${esc(o.descrizione || "")}</p></div>
+                <div class="card-icon">${esc(o.icona)}</div>
+              </div>
+              <div class="meta">
+                <span>🏪 <b>${esc(o.negozio?.nome || "—")}</b></span>
+                ${badge(o.rarita)}
+              </div>
+              <div class="spread" style="margin-top:14px">
+                <span class="pill gold">🪙 <strong>${num(o.valore)}</strong></span>
+                <button class="btn ${puoi ? "primary" : ""}" data-acquista="${o.id}" ${puoi ? "" : "disabled"}>
+                  ${puoi ? "Acquista" : esc(motivo)}
+                </button>
+              </div>
+            </div>`;
+        }).join("")
+      : `<div class="empty">Nessun oggetto con questi filtri.</div>`;
+
+    vetrina.querySelectorAll("[data-acquista]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        try {
+          const r = await db.compraOggetto(Number(btn.dataset.acquista));
+          toast(`Acquisto registrato · ${num(r.monete)} monete rimaste`, "ok");
+          setTimeout(() => location.reload(), 700);
+        } catch (err) {
+          toast(err.message, "error");
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  q.addEventListener("input", render);
+  fNegozio.addEventListener("input", render);
+  render();
+}

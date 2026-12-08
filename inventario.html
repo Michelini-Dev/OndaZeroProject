@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Onda Zero · Inventario</title>
+  <meta name="theme-color" content="#070a10">
+  <meta name="description" content="Inventario del giocatore: oggetti acquistati e premi delle missioni.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./assets/css/style.css">
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+
+  <main class="container">
+    <section class="page-head">
+      <div class="eyebrow">Inventario</div>
+      <h1>I tuoi oggetti</h1>
+      <p id="sommario">…</p>
+      <div id="occupazione" style="max-width:420px;margin-top:16px"></div>
+    </section>
+
+    <div class="list" id="lista"></div>
+  </main>
+
+  <nav class="bottom-nav" id="app-nav"></nav>
+  <div id="toast"></div>
+  <script type="module" src="./assets/js/pwa.js"></script>
+  <script type="module" src="./assets/js/pagina-inventario.js"></script>
+</body>
+</html>

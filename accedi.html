@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Onda Zero · Accesso</title>
+  <meta name="theme-color" content="#070a10">
+  <meta name="description" content="Accesso a Onda Zero: account Supabase oppure modalità demo locale.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./assets/css/style.css">
+</head>
+<body>
+  <main class="container" style="max-width:480px">
+    <section class="page-head">
+      <div class="eyebrow" id="eyebrow">Accesso</div>
+      <h1>Onda Zero</h1>
+      <p id="sottotitolo">Preparazione dell'arena…</p>
+    </section>
+
+    <div class="card">
+      <form id="form" novalidate>
+        <label class="field" id="campo-nickname">
+          <span>Nickname</span>
+          <input id="nickname" type="text" maxlength="24" autocomplete="nickname" placeholder="PilotaDemo">
+        </label>
+        <label class="field" data-live hidden>
+          <span>Email</span>
+          <input id="email" type="email" autocomplete="email" placeholder="nome@scuola.it">
+        </label>
+        <label class="field" data-live hidden>
+          <span>Password</span>
+          <input id="password" type="password" autocomplete="current-password" placeholder="almeno 6 caratteri">
+        </label>
+        <label class="row" data-live hidden style="margin-bottom:14px">
+          <input id="registrati" type="checkbox" style="width:auto">
+          <span class="hint">Crea un nuovo account</span>
+        </label>
+        <button class="btn primary block" id="submit" type="submit">Entra</button>
+      </form>
+
+      <div id="gia-dentro" hidden>
+        <p class="hint">Sei già collegato.</p>
+        <a class="btn primary block" href="./index.html">Continua</a>
+        <button class="btn ghost block" id="btn-esci" style="margin-top:10px">Esci e cambia utente</button>
+      </div>
+
+      <div class="divider"></div>
+      <p class="hint" id="nota"></p>
+    </div>
+  </main>
+
+  <div id="toast"></div>
+  <script type="module" src="./assets/js/pwa.js"></script>
+  <script type="module" src="./assets/js/pagina-accedi.js"></script>
+</body>
+</html>
