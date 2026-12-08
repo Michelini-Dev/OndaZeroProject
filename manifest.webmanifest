@@ -1,7 +1,7 @@
 {
   "name": "Onda Zero — Arena Survival",
   "short_name": "Onda Zero",
-  "description": "Arena survival PWA collegata a un database Supabase: giocatori, missioni, negozio, inventario e partite.",
+  "description": "Arena survival: sopravvivi alle ondate, accumula monete, compra oggetti e completa le missioni.",
   "lang": "it",
   "start_url": "./index.html",
   "scope": "./",

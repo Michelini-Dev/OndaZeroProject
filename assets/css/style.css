@@ -17,6 +17,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html, body { height: 100%; }
 
 body {
@@ -93,7 +95,6 @@ a:hover { text-decoration: underline; }
 }
 .pill strong { color: var(--text); }
 .pill.gold { color: var(--gold); border-color: rgba(255, 200, 87, .3); }
-.pill.demo { color: var(--gold); border-color: rgba(255, 200, 87, .35); background: rgba(255, 200, 87, .08); }
 
 /* ---------- layout ---------- */
 .container {
@@ -416,6 +417,34 @@ canvas#arena { display: block; width: 100%; height: 100%; touch-action: none; }
 .oggetti .slot .stato { font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
 .oggetti .hint { padding: 8px 2px; }
 
+.map-tag {
+  pointer-events: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(9, 14, 22, .78);
+  border: 1px solid var(--mappa, var(--line));
+  color: var(--mappa, var(--muted));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 22px -12px var(--mappa, transparent);
+}
+.map-tag[hidden] { display: none; }
+.map-tag .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mappa, var(--accent));
+  box-shadow: 0 0 10px var(--mappa, var(--accent));
+}
+.map-info { margin: -6px 0 14px; }
+
 .objective {
   pointer-events: auto;
   max-width: 320px;
@@ -467,6 +496,30 @@ kbd {
 }
 
 .divider { height: 1px; background: var(--line); margin: 18px 0; }
+
+/* ---------- colore del personaggio ---------- */
+.colori {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.swatch {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--c);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5);
+  transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+}
+.swatch:hover { transform: scale(1.1); }
+.swatch.on {
+  border-color: #fff;
+  box-shadow: 0 0 14px var(--c);
+}
 
 /* ---------- mobile nav ---------- */
 .bottom-nav { display: none; }

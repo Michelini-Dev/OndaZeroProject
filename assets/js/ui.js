@@ -1,7 +1,7 @@
 /*
  * Utility UI condivise: topbar, navigazione, toast, formattazione.
  */
-import { db, live } from "./store.js";
+import { db } from "./store.js";
 
 const euro = new Intl.NumberFormat("it-IT");
 
@@ -52,12 +52,10 @@ function topbarHTML(active, p) {
   const nav = VOCI.map(
     (v) => `<a href="${v.href}" class="${v.key === active ? "active" : ""}">${v.label}</a>`
   ).join("");
-  const demo = live ? "" : `<span class="pill demo" title="I dati sono salvati solo in questo browser">DEMO</span>`;
   return `
     <a class="brand" href="./index.html"><span class="dot"></span>ONDA ZERO</a>
     <nav class="nav">${nav}</nav>
     <span class="spacer"></span>
-    ${demo}
     <span class="pill gold">🪙 <strong>${num(p.monete)}</strong></span>
     <span class="pill">LV <strong>${p.livello}</strong></span>
     <span class="pill">👤 <strong>${esc(p.username)}</strong></span>
@@ -86,10 +84,6 @@ export function errorePagina(titolo, dettaglio) {
         <button class="btn primary" id="btn-riprova">Riprova</button>
         <a class="btn ghost" href="./accedi.html">Vai al login</a>
       </div>
-      <p class="hint" style="margin-top:14px">
-        Se il messaggio parla di permessi esegui <code>db/fix-permessi.sql</code>;
-        se parla di funzioni o tabelle mancanti riesegui <code>db/schema.sql</code> nello SQL Editor di Supabase.
-      </p>
     </div>`;
   document.getElementById("btn-riprova")?.addEventListener("click", () => location.reload());
   toast(titolo, "error");

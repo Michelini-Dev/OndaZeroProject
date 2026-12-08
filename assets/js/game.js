@@ -6,6 +6,7 @@
 import { db } from "./store.js";
 import { toast, num, durata, esc } from "./ui.js";
 import { effetto } from "./oggetti-uso.js";
+import { stileMappa, disegnaSfondo } from "./mappe-stile.js";
 
 const canvas = document.getElementById("arena");
 const ctx = canvas.getContext("2d", { alpha: false });
@@ -34,7 +35,10 @@ const UI = {
   finePremi: document.getElementById("fine-premi"),
   buffs: document.getElementById("buffs"),
   oggettiBarra: document.getElementById("oggetti-barra"),
-  oggettiLista: document.getElementById("oggetti-lista")
+  oggettiLista: document.getElementById("oggetti-lista"),
+  mapTag: document.getElementById("map-tag"),
+  mapNome: document.getElementById("map-nome"),
+  mapInfo: document.getElementById("map-info")
 };
 
 const COLORI = {
@@ -97,6 +101,7 @@ if (!sessione) {
     hudT: 0,
     partitaId: null,
     mappaId: mappaIniziale,
+    stile: null,
     world: { w: 2600, h: 1600 },
     cam: { x: 0, y: 0 },
     shake: 0,
@@ -117,6 +122,7 @@ if (!sessione) {
     coins: 0,
     nemiciAffrontati: new Set(),
     oggetti: [],
+    colore: "#38bdf8",
     oggettiAttivi: new Set(),
     inUso: new Set(),
     buffs: { danno: 0, dannoMul: 1, cadenzaMul: 1, cadenzaT: 0, velMul: 1, scudo: 0, droneT: 0, slowMul: 1 }
@@ -142,6 +148,19 @@ if (!sessione) {
   /* ---------------------------------------------------------------- */
   /* ciclo di gioco                                                   */
   /* ---------------------------------------------------------------- */
+  /* nome e colore della mappa nell'HUD e nel pannello di avvio */
+  function aggiornaTagMappa() {
+    const mappa = mappe.find((m) => Number(m.id) === Number(S.mappaId)) || mappe[0];
+    S.stile = stileMappa(mappa);
+    if (UI.mapTag) {
+      UI.mapTag.hidden = false;
+      UI.mapTag.style.setProperty("--mappa", S.stile.accento);
+    }
+    if (UI.mapNome) UI.mapNome.textContent = mappa?.nome || "";
+    if (UI.mapInfo) UI.mapInfo.textContent = mappa?.descrizione || "";
+    document.documentElement.style.setProperty("--mappa", S.stile.accento);
+  }
+
   function nuovoStato() {
     const mappa = mappe.find((m) => Number(m.id) === Number(S.mappaId)) || mappe[0];
     S.world = { w: Number(mappa?.larghezza) || 2600, h: Number(mappa?.lunghezza) || 1600 };
@@ -171,11 +190,18 @@ if (!sessione) {
     S.buffs = { danno: 0, dannoMul: 1, cadenzaMul: 1, cadenzaT: 0, velMul: 1, scudo: 0, droneT: 0, slowMul: 1 };
     S.cam.x = clamp(S.player.x - V.w / 2, 0, Math.max(0, S.world.w - V.w));
     S.cam.y = clamp(S.player.y - V.h / 2, 0, Math.max(0, S.world.h - V.h));
+    aggiornaTagMappa();
     aggiornaHUD(true);
   }
 
   async function avvia() {
     S.mappaId = Number(UI.selMappa.value) || S.mappaId;
+    try {
+      const profilo = await db.profilo();
+      S.colore = profilo?.colore || "#38bdf8";
+    } catch {
+      S.colore = "#38bdf8";
+    }
     try {
       S.oggetti = await db.inventarioOggetti();
     } catch (err) {
@@ -629,27 +655,8 @@ if (!sessione) {
     ctx.save();
     ctx.translate(-S.cam.x + shx, -S.cam.y + shy);
 
-    /* arena */
-    ctx.fillStyle = "#0a121c";
-    ctx.fillRect(0, 0, S.world.w, S.world.h);
-
-    const g = 130;
-    ctx.strokeStyle = "rgba(56,189,248,.10)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = 0; x <= S.world.w; x += g) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, S.world.h);
-    }
-    for (let y = 0; y <= S.world.h; y += g) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(S.world.w, y);
-    }
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(34,230,161,.45)";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(0, 0, S.world.w, S.world.h);
+    /* arena: fondo, luci e decorazioni della mappa scelta */
+    disegnaSfondo(ctx, S.stile, S.world, S.t, S.cam, V);
 
     /* particelle */
     for (const p of S.particles) {
@@ -731,15 +738,21 @@ if (!sessione) {
       ctx.arc(p.r + 10, 0, 7, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.shadowColor = "#38bdf8";
+    ctx.shadowColor = S.colore;
     ctx.shadowBlur = 18;
     ctx.beginPath();
     ctx.arc(0, 0, p.r, 0, Math.PI * 2);
     ctx.fillStyle = "#0f2233";
     ctx.fill();
-    ctx.strokeStyle = "#38bdf8";
+    ctx.strokeStyle = S.colore;
     ctx.lineWidth = 3;
     ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, p.r * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = S.colore;
+    ctx.globalAlpha = 0.5;
+    ctx.fill();
+    ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
     ctx.beginPath();
     ctx.moveTo(p.r + 6, 0);
@@ -914,6 +927,8 @@ if (!sessione) {
     S.mappaId = Number(UI.selMappa.value);
     const m = mappe.find((x) => Number(x.id) === S.mappaId);
     if (m) S.world = { w: Number(m.larghezza), h: Number(m.lunghezza) };
+    aggiornaTagMappa();
+    draw();
   });
 
   nuovoStato();

@@ -21,22 +21,19 @@ async function sb() {
 
 const uno = (v) => (Array.isArray(v) ? v[0] : v) || null;
 
-/** Traduce gli errori del database in messaggi che dicono cosa fare. */
+/** Traduce gli errori tecnici in messaggi semplici per il giocatore. */
 function traduci(error) {
   const msg = (error && (error.message || error.error_description)) || String(error || "errore sconosciuto");
   const codice = error && error.code;
 
   if (codice === "42501" || /permission denied/i.test(msg)) {
-    return (
-      "Permessi mancanti sul database: esegui db/fix-permessi.sql nello SQL Editor di Supabase " +
-      "(mancano i GRANT per i ruoli anon/authenticated). Dettaglio: " + msg
-    );
+    return "Operazione non consentita. Riprova tra poco.";
   }
   if (codice === "PGRST202" || /could not find the function/i.test(msg)) {
-    return "Funzione mancante sul database: riesegui db/schema.sql nello SQL Editor di Supabase. Dettaglio: " + msg;
+    return "Servizio non disponibile in questo momento. Riprova tra poco.";
   }
   if (codice === "42P01" || /relation .* does not exist/i.test(msg)) {
-    return "Tabelle mancanti: esegui db/schema.sql e poi db/seed.sql nello SQL Editor di Supabase. Dettaglio: " + msg;
+    return "Servizio non disponibile in questo momento. Riprova tra poco.";
   }
   return msg;
 }
@@ -177,7 +174,7 @@ export async function profilo() {
   if (lettura.error) throw new Error(traduci(lettura.error));
   if (!lettura.data) {
     throw new Error(
-      "Profilo giocatore non disponibile. Esegui db/schema.sql (funzione assicura_profilo) nello SQL Editor di Supabase."
+      "Profilo giocatore non disponibile. Riprova tra poco."
     );
   }
 
@@ -332,6 +329,16 @@ export async function compraOggetto(oggettoId) {
 export async function usaOggetto(oggettoId) {
   const c = await sb();
   const { data, error } = await c.rpc("usa_oggetto", { p_oggetto: Number(oggettoId) });
+  if (error) throw new Error(traduci(error));
+  return data;
+}
+
+/* Cambia il colore del personaggio (RPC imposta_colore). */
+export async function impostaColore(colore) {
+  const c = await sb();
+  const { data, error } = await c.rpc("imposta_colore", {
+    p_colore: String(colore || "").toLowerCase()
+  });
   if (error) throw new Error(traduci(error));
   return data;
 }

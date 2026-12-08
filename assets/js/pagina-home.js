@@ -1,10 +1,14 @@
-import { db, live } from "./store.js";
+import { db } from "./store.js";
 import { shell, num, barra, esc, badge, data, toast } from "./ui.js";
+
+/* Colori proposti per il personaggio (il server accetta #rrggbb). */
+const COLORI = ["#38bdf8", "#22e6a1", "#c8e36a", "#ffc857", "#ff9f43", "#ff5d9e", "#a78bfa", "#ff5d5d"];
 
 const p = await shell("home");
 if (p) {
   const st = p.statistiche || {};
   const xp = p.esperienza % 1000;
+  const coloreAttuale = String(p.colore || "#38bdf8").toLowerCase();
 
   document.getElementById("hero-nome").textContent = p.username;
   document.getElementById("hero-sub").innerHTML =
@@ -86,17 +90,25 @@ if (p) {
         <div><h3>Account</h3><p>registrato il ${data(p.data_registrazione)}</p></div>
         <div class="card-icon">👤</div>
       </div>
-      <div class="meta"><span>${live ? "Dati su Supabase" : "Dati locali (modalità demo)"}</span></div>
+      <div class="meta"><span>Colore del personaggio</span></div>
+      <div class="colori" id="colori">
+        ${COLORI.map((c) => `<button type="button" class="swatch${c === coloreAttuale ? " on" : ""}" data-colore="${c}" style="--c:${c}" aria-label="Colore ${c}"></button>`).join("")}
+      </div>
       <div class="row" style="margin-top:12px"><a class="btn ghost" href="./accedi.html">Cambia utente</a></div>
-      ${db.reset ? `<div class="row" style="margin-top:8px"><button class="btn danger" id="btn-reset">Ripristina dati demo</button></div>` : ""}
     </div>`;
 
-  const btnReset = document.getElementById("btn-reset");
-  if (btnReset) {
-    btnReset.addEventListener("click", async () => {
-      await db.reset();
-      toast("Dati demo ripristinati", "ok");
-      setTimeout(() => location.reload(), 500);
-    });
-  }
+  const colori = document.getElementById("colori");
+  colori?.addEventListener("click", async (e) => {
+    const scelta = e.target.closest("button[data-colore]");
+    if (!scelta) return;
+    const c = scelta.dataset.colore;
+    try {
+      await db.impostaColore(c);
+      p.colore = c;
+      colori.querySelectorAll(".swatch").forEach((s) => s.classList.toggle("on", s.dataset.colore === c));
+      toast(`Colore salvato: ${c}`, "ok");
+    } catch (err) {
+      toast(err.message || "Colore non salvato", "error");
+    }
+  });
 }

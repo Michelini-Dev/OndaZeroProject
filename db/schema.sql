@@ -81,6 +81,8 @@ create table if not exists giocatore (
   esperienza         int  not null default 0 check (esperienza >= 0),
   livello            int  not null default 1 check (livello >= 1),
   monete             int  not null default 0 check (monete >= 0),
+  colore             text not null default '#38bdf8'
+                     check (colore ~ '^#[0-9a-fA-F]{6}$'),
   gruppo_id          bigint references gruppo(id) on delete set null
 );
 
@@ -263,7 +265,7 @@ begin
    where id = v_uid;
   if not found then raise exception 'Utente inesistente'; end if;
 
-  select id, username, esperienza, livello, monete, gruppo_id, data_registrazione
+  select id, username, esperienza, livello, monete, colore, gruppo_id, data_registrazione
     into r
     from giocatore
    where id = v_uid;
@@ -278,11 +280,11 @@ begin
     begin
       insert into giocatore (id, username)
       values (v_uid, v_nome)
-      returning id, username, esperienza, livello, monete, gruppo_id, data_registrazione into r;
+      returning id, username, esperienza, livello, monete, colore, gruppo_id, data_registrazione into r;
     exception when unique_violation then
       insert into giocatore (id, username)
       values (v_uid, v_nome || '_' || left(v_uid::text, 4))
-      returning id, username, esperienza, livello, monete, gruppo_id, data_registrazione into r;
+      returning id, username, esperienza, livello, monete, colore, gruppo_id, data_registrazione into r;
     end;
   end if;
 
@@ -298,9 +300,32 @@ begin
     'esperienza', r.esperienza,
     'livello', r.livello,
     'monete', r.monete,
+    'colore', r.colore,
     'gruppo_id', r.gruppo_id,
     'data_registrazione', r.data_registrazione
   );
+end $$;
+
+-- Cambia il colore del personaggio del giocatore collegato.
+create or replace function public.imposta_colore(p_colore text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid    uuid := auth.uid();
+  v_colore text := lower(trim(coalesce(p_colore, '')));
+begin
+  if v_uid is null then raise exception 'Non autenticato'; end if;
+  if v_colore !~ '^#[0-9a-f]{6}$' then
+    raise exception 'Colore non valido: usa il formato #rrggbb';
+  end if;
+
+  update giocatore set colore = v_colore where id = v_uid;
+  if not found then raise exception 'Giocatore inesistente'; end if;
+
+  return v_colore;
 end $$;
 
 -- ============================================================================

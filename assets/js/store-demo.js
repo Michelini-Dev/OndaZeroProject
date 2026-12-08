@@ -49,6 +49,7 @@ function carica() {
     salva();
   }
   aggiornaCatalogo(db);
+  for (const g of db.giocatore) if (!g.colore) g.colore = "#38bdf8";
   return db;
 }
 
@@ -88,6 +89,7 @@ function giocatore() {
       esperienza: 0,
       livello: 1,
       monete: CONFIG.DEMO_MONETE,
+      colore: "#38bdf8",
       gruppo_id: 1
     };
     d.giocatore.push(g);
@@ -387,6 +389,16 @@ export async function usaOggetto(oggettoId) {
   o.negozio_id = null;
   salva();
   return { id: o.id, nome: o.nome };
+}
+
+/* ---------------- personalizzazione ---------------- */
+export async function impostaColore(colore) {
+  const c = String(colore || "").toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(c)) throw new Error("Colore non valido: usa il formato #rrggbb");
+  const g = giocatore();
+  g.colore = c;
+  salva();
+  return c;
 }
 
 export async function reset() {

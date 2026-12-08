@@ -1,6 +1,5 @@
 import { db, live } from "./store.js";
-import { toast, esc } from "./ui.js";
-import { CONFIG } from "./config.js";
+import { toast } from "./ui.js";
 
 const form = document.getElementById("form");
 const giaDentro = document.getElementById("gia-dentro");
@@ -16,17 +15,14 @@ document.querySelectorAll("[data-live]").forEach((el) => {
   el.hidden = !live;
 });
 
+document.getElementById("eyebrow").textContent = "Accesso";
 if (live) {
-  document.getElementById("eyebrow").textContent = "Accesso · Supabase";
-  sottotitolo.textContent = "Accedi con l'account Supabase del progetto: i dati vengono salvati sul database.";
-  nota.innerHTML = `Il database deve contenere lo schema di <code>db/schema.sql</code> e i dati di <code>db/seed.sql</code>. La chiave usata è solo quella <b>anon</b>: i permessi sono gestiti dalle policy RLS.`;
+  sottotitolo.textContent = "Entra con il tuo account per salvare progressi, monete e oggetti.";
   nickname.setAttribute("autocomplete", "username");
+  document.getElementById("campo-nickname").hidden = true;
 } else {
-  document.getElementById("eyebrow").textContent = "Accesso · modalità demo";
-  sottotitolo.textContent = "Nessun account: il profilo usa gli stessi dati del database ma vive nel browser.";
-  nota.innerHTML = `Stai giocando in <b>modalità demo</b>: partite, monete e acquisti restano in questo dispositivo (localStorage). Per passare a Supabase compila <code>SUPABASE_URL</code> e <code>SUPABASE_ANON_KEY</code> in <code>assets/js/config.js</code>.`;
+  sottotitolo.textContent = "Scegli un nickname e inizia a giocare.";
   document.getElementById("campo-nickname").hidden = false;
-  nickname.value = nickname.value || CONFIG.DEMO_USERNAME;
 }
 
 /* sessione già attiva? */
@@ -37,8 +33,9 @@ try {
     giaDentro.hidden = false;
     sottotitolo.textContent = `Ciao ${sessione.username}, la tua sessione è attiva.`;
   }
-} catch (err) {
-  nota.innerHTML = `<b>Database non raggiungibile:</b> ${esc(err.message || err)}`;
+} catch {
+  nota.hidden = false;
+  nota.textContent = "Servizio non disponibile: riprova tra poco.";
 }
 
 /**
@@ -49,10 +46,10 @@ try {
 async function verificaProfilo() {
   try {
     await db.profilo();
-  } catch (err) {
-    const msg = err.message || String(err);
-    nota.innerHTML = `<b>Accesso riuscito, ma il profilo non è leggibile.</b><br>${esc(msg)}`;
-    throw new Error(msg);
+  } catch {
+    nota.hidden = false;
+    nota.textContent = "Accesso riuscito, ma il profilo non è leggibile. Riprova tra poco.";
+    throw new Error("Profilo non leggibile. Riprova tra poco.");
   }
 }
 

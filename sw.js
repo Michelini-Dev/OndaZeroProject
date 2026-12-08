@@ -1,5 +1,5 @@
 /* Service worker: cache dell'app shell, rete solo per Supabase/CDN. */
-const CACHE = "ondazero-v5";
+const CACHE = "ondazero-v8";
 
 const ASSETS = [
   "./",
@@ -27,6 +27,7 @@ const ASSETS = [
   "./assets/js/pagina-inventario.js",
   "./assets/js/pagina-accedi.js",
   "./assets/js/game.js",
+  "./assets/js/mappe-stile.js",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png"
 ];

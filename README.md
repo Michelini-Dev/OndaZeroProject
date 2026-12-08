@@ -50,6 +50,7 @@ repo/
 │       ├── seed.js             # dati demo (uguali a db/seed.sql)
 │       ├── ui.js, pwa.js       # shell UI, toast, service worker
 │       ├── oggetti-uso.js      # effetti degli oggetti usabili in partita
+│       ├── mappe-stile.js      # fondo, luci e decorazioni di ogni mappa
 │       ├── pagina-*.js         # logica di ogni pagina
 │       └── game.js             # motore del gioco (canvas 2D)
 └── db/
@@ -58,6 +59,7 @@ repo/
     ├── fix-permessi.sql        # riparazione dei GRANT (vedi §9)
     ├── uso-oggetti.sql         # RPC usa_oggetto per i database già creati
     ├── limiti-giornalieri.sql  # scorte giornaliere e copie possedute
+    ├── colore-giocatore.sql    # colore del personaggio (colonna + RPC)
     └── schemaER.png            # diagramma E/R del progetto
 ```
 
@@ -83,7 +85,8 @@ Con VS Code va benissimo anche l'estensione *Live Server*.
 3. Crea una seconda query con `db/seed.sql` → *Run*.
 
    Se il database esisteva già da una versione precedente, esegui anche
-   `db/limiti-giornalieri.sql` (scorte giornaliere e copie degli oggetti).
+   `db/limiti-giornalieri.sql` (scorte giornaliere e copie degli oggetti) e
+   `db/colore-giocatore.sql` (colore del personaggio).
 
 4. **Project Settings → API**: copia *Project URL* e *anon public key* e
    incollali in `assets/js/config.js`:
@@ -98,7 +101,7 @@ export const CONFIG = {
 
 5. **Authentication → Providers → Email**: per le prove puoi disattivare
    *Confirm email* così la registrazione fa subito il login.
-6. Ricarica l'app: la pillola "DEMO" sparisce e i dati arrivano dal database.
+6. Ricarica l'app: i dati arrivano dal database.
 
 La chiave **anon** è pubblica per definizione: i permessi sono gestiti dalle
 policy RLS. Non usare mai la chiave `service_role` nel frontend.
@@ -176,6 +179,15 @@ funzionano sia nella radice di Vercel sia nella sottocartella di GitHub Pages.
   una copia posseduta, quindi il prodotto resta in vetrina e si può ricomprare
   fino al limite; il conteggio usa le righe di `ASSOCIA` di oggi, quindi a
   mezzanotte riparte da solo senza job programmati.
+- **Mappe**: ogni mappa ha un aspetto suo (pavimento, luci ambientali, bordo) e
+  decorazioni fisse: casse e sacchi nel Cortile, tubi e vapori nei Corridoi,
+  condizionatori e insegne neon sui Tetti, nucleo e taniche nella Sala del
+  Reattore. Le decorazioni sono solo scenografia: non bloccano il movimento.
+  I profili sono in `assets/js/mappe-stile.js`.
+- **Colore del personaggio**: nella card *Account* della home ci sono otto
+  pastiglie di colore. Un clic salva la scelta con la RPC `imposta_colore`
+  (colonna `GIOCATORE.colore`, formato `#rrggbb`) e l'arena disegna il giocatore
+  con quel colore.
 - **Oggetti in partita**: la barra in basso mostra l'inventario; si usano con i
   tasti `1`–`9` o toccandoli. I consumabili (Medikit, Scudo Cinetico, Granata
   EMP, Overclock, Drone, Nucleo) vengono consumati nel database con la RPC
@@ -193,7 +205,7 @@ gruppo(id, nome, codice_invito, membri_max, data_creazione)
 mappa(id, nome, descrizione, larghezza, lunghezza)
 negozio(id, nome, tipo)
 missione(id, titolo, descrizione, quantita_obiettivo, premio_xp, premio_monete, mappa_id→mappa)
-giocatore(id→auth.users, username, data_registrazione, esperienza, livello, monete, gruppo_id→gruppo)
+giocatore(id→auth.users, username, data_registrazione, esperienza, livello, monete, colore, gruppo_id→gruppo)
 statistiche(giocatore_id→giocatore, partite_giocate, uccisioni_totali, morti_totali, ondata_record, punti_totali)
 inventario(giocatore_id→giocatore, capacita)
 partita(id, gruppo_id→gruppo, mappa_id→mappa, data_inizio, durata_sec, ondata)

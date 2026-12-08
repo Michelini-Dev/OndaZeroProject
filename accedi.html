@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Onda Zero · Accesso</title>
   <meta name="theme-color" content="#070a10">
-  <meta name="description" content="Accesso a Onda Zero: account Supabase oppure modalità demo locale.">
+  <meta name="description" content="Accesso a Onda Zero: entra con il tuo account o crea un nuovo profilo.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icons/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
@@ -23,7 +23,7 @@
       <form id="form" novalidate>
         <label class="field" id="campo-nickname">
           <span>Nickname</span>
-          <input id="nickname" type="text" maxlength="24" autocomplete="nickname" placeholder="PilotaDemo">
+          <input id="nickname" type="text" maxlength="24" autocomplete="nickname" placeholder="Il tuo nickname">
         </label>
         <label class="field" data-live hidden>
           <span>Email</span>
@@ -46,8 +46,7 @@
         <button class="btn ghost block" id="btn-esci" style="margin-top:10px">Esci e cambia utente</button>
       </div>
 
-      <div class="divider"></div>
-      <p class="hint" id="nota"></p>
+      <p class="hint" id="nota" hidden></p>
     </div>
   </main>
 
