@@ -546,7 +546,6 @@ kbd {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   align-items: start;
 }
-.gilda-layout > .grid { align-content: start; }
 
 .classifica .list-row { padding: 10px 13px; }
 .classifica .rank { color: var(--muted); font-weight: 700; font-size: 13px; min-width: 24px; }
