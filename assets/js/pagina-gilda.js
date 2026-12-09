@@ -1,0 +1,180 @@
+import { db } from "./store.js";
+import { shell, num, esc, toast } from "./ui.js";
+
+/*
+ * Se la pagina non si avvia entro 15 s (script mancante, rete lenta, sessione
+ * che non risponde), mostra un errore con "Riprova" invece di restare ferma
+ * sul testo "Recupero della gilda…".
+ */
+const attesa = setTimeout(() => {
+  const stato = document.getElementById("gilda-stato");
+  if (!stato || stato.dataset.pronto) return;
+  stato.innerHTML =
+    'La gilda non risponde. Controlla la connessione e ricarica la pagina. <button class="btn ghost" id="btn-ricarica">Riprova</button>';
+  document.getElementById("btn-ricarica")?.addEventListener("click", () => location.reload());
+}, 15000);
+
+let p = null;
+try {
+  p = await shell("gilda");
+} catch (err) {
+  const stato = document.getElementById("gilda-stato");
+  if (stato) stato.textContent = err.message || String(err);
+}
+clearTimeout(attesa);
+
+if (p) {
+  const stato = document.getElementById("gilda-stato");
+  const contenuto = document.getElementById("gilda-contenuto");
+  const membriBox = document.getElementById("membri");
+  const membriHint = document.getElementById("membri-hint");
+
+  let gruppo = p.gruppo;
+
+  function membriHTML() {
+    return `
+      <div class="card">
+        <div class="card-top">
+          <div>
+            <h3>${esc(gruppo.nome)}</h3>
+            <p>Codice invito <b class="codice">${esc(gruppo.codice_invito)}</b></p>
+          </div>
+          <div class="card-icon">🛰️</div>
+        </div>
+        <div class="meta">
+          <span><b>${num(gruppo.membri_max)}</b> membri max</span>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn ghost" id="btn-copia">Copia codice</button>
+          <a class="btn primary" href="./gioca.html">▶ Arena di gilda</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-top">
+          <div><h3>Uscire dalla gilda</h3><p>Se resti l'unico membro, la gilda viene cancellata.</p></div>
+          <div class="card-icon">🚪</div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn danger" id="btn-esci">Esci dalla gilda</button>
+        </div>
+      </div>`;
+  }
+
+  function senzaHTML() {
+    return `
+      <div class="card">
+        <div class="card-top">
+          <div><h3>Crea una gilda</h3><p>Diventi capogilda e ricevi un codice invito da condividere.</p></div>
+          <div class="card-icon">✦</div>
+        </div>
+        <label class="field">
+          <span>Nome della gilda</span>
+          <input type="text" id="nome-gilda" maxlength="40" placeholder="Es. Sentinelle del Bastione" autocomplete="off">
+        </label>
+        <button class="btn primary block" id="btn-crea">Crea gilda</button>
+      </div>
+      <div class="card">
+        <div class="card-top">
+          <div><h3>Entra con un codice</h3><p>Chiedi il codice invito a chi ha già creato la gilda.</p></div>
+          <div class="card-icon">🔑</div>
+        </div>
+        <label class="field">
+          <span>Codice invito</span>
+          <input type="text" id="codice-gilda" maxlength="12" placeholder="ABCD-123" autocomplete="off">
+        </label>
+        <button class="btn primary block" id="btn-entra">Entra nella gilda</button>
+      </div>`;
+  }
+
+  async function caricaMembri() {
+    if (!gruppo) {
+      membriBox.innerHTML = "";
+      membriHint.textContent = "";
+      return;
+    }
+    try {
+      const membri = await db.membriGilda();
+      membriHint.textContent = `${membri.length} su ${gruppo.membri_max}`;
+      membriBox.innerHTML = membri.length
+        ? membri.map((m) => `
+          <div class="card">
+            <div class="card-top">
+              <div>
+                <h3>${esc(m.username)}</h3>
+                <p>Livello ${num(m.livello)} · ${num(m.uccisioni_totali)} uccisioni</p>
+              </div>
+              <div class="card-icon" style="color:${esc(m.colore || "#38bdf8")}">●</div>
+            </div>
+            <div class="meta"><span>Record ondata <b>${num(m.ondata_record)}</b></span></div>
+          </div>`).join("")
+        : `<div class="empty">Nessun membro.</div>`;
+    } catch (err) {
+      membriHint.textContent = "";
+      membriBox.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+    }
+  }
+
+  function collegaGilda() {
+    document.getElementById("btn-copia")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(gruppo.codice_invito);
+        toast("Codice copiato", "ok");
+      } catch {
+        toast(`Codice: ${gruppo.codice_invito}`);
+      }
+    });
+
+    document.getElementById("btn-esci")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        await db.esciDaGilda();
+        toast("Hai lasciato la gilda", "ok");
+        setTimeout(() => location.reload(), 600);
+      } catch (err) {
+        toast(err.message, "error");
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("btn-crea")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const nome = document.getElementById("nome-gilda").value;
+      btn.disabled = true;
+      try {
+        gruppo = await db.creaGilda(nome);
+        toast(`Gilda creata: ${gruppo.nome}`, "ok");
+        setTimeout(() => location.reload(), 600);
+      } catch (err) {
+        toast(err.message, "error");
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("btn-entra")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const codice = document.getElementById("codice-gilda").value;
+      btn.disabled = true;
+      try {
+        gruppo = await db.entraInGilda(codice);
+        toast(`Sei nella gilda ${gruppo.nome}`, "ok");
+        setTimeout(() => location.reload(), 600);
+      } catch (err) {
+        toast(err.message, "error");
+        btn.disabled = false;
+      }
+    });
+  }
+
+  function render() {
+    stato.innerHTML = gruppo
+      ? `Sei nella gilda <b>${esc(gruppo.nome)}</b>. In arena vedi e colpisci gli stessi nemici dei tuoi compagni.`
+      : "Non sei in una gilda. Creane una o entra con un codice invito.";
+    contenuto.innerHTML = gruppo ? membriHTML() : senzaHTML();
+    collegaGilda();
+    caricaMembri();
+  }
+
+  render();
+  document.getElementById("gilda-stato").dataset.pronto = "1";
+}
