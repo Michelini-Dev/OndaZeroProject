@@ -53,6 +53,15 @@ const COLORI = {
 };
 const RAGGI = { base: 15, veloce: 12, tank: 20, bruto: 22, boss: 34 };
 
+/* Difficoltà: le statistiche del catalogo valgono il 50% in più e ogni
+   compagno collegato aggiunge nemici e vita (non danno: gli ospiti devono
+   prendere gli stessi danni dell'host). */
+const DIFFICOLTA = 1.5;
+const BONUS_ONDATA = 5;
+const CURA_ONDATA = 10;
+const fattoreGiocatori = (n) => 1 + Math.max(0, n - 1) * 0.5;
+const vitaConGiocatori = (n) => 1 + Math.max(0, n - 1) * 0.4;
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const dist2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
@@ -195,6 +204,8 @@ if (!sessione) {
   /* Arena di gilda: `rete` è null in partita singola. */
   let rete = null;
   let prossimaChiave = 1;
+  /* giocatori collegati all'arena: più sono, più la partita è difficile */
+  const contaGiocatori = () => (rete ? 1 + rete.altri.length : 1);
   const coppia = () => Boolean(rete);
   const sonoHost = () => !rete || rete.sonoHost();
   const ondataAttuale = () => Math.max(1, coppia() && !sonoHost() ? S.ondataRemota : S.wave);
@@ -271,6 +282,13 @@ if (!sessione) {
   /* ---------------------------------------------------------------- */
   /* arena condivisa                                                  */
   /* ---------------------------------------------------------------- */
+  /** Bonus di fine ondata: uguale per host e ospiti. */
+  function bonusOndata(monete, ondata) {
+    S.player.hp = Math.min(S.player.maxHp, S.player.hp + CURA_ONDATA);
+    S.coins += monete;
+    toast(`Ondata ${ondata} completata · +${monete} monete`, "ok");
+  }
+
   function guadagna(punti) {
     S.kills += 1;
     S.points += punti;
@@ -286,6 +304,8 @@ if (!sessione) {
       const nuovi = [];
       for (const riga of m.lista || []) {
         const [chiave, x, y, hp, maxHp, tipo, raggio] = riga;
+        /* id nel catalogo: serve per la missione (nemici affrontati) */
+        const idCatalogo = Number(riga[7]) || 0;
         visti.add(chiave);
         /* se un giorno prendo io il ruolo di host, non devo riusare queste chiavi */
         if (chiave >= prossimaChiave) prossimaChiave = chiave + 1;
@@ -309,15 +329,18 @@ if (!sessione) {
           r: raggio || RAGGI[tipo] || 15,
           hp,
           maxHp,
-          dmg: Number(tipoNemico?.danno) || 5,
+          dmg: Math.round((Number(tipoNemico?.danno) || 5) * DIFFICOLTA),
           /* la velocità serve se questo client prende il ruolo di host */
-          speed: Number(tipoNemico?.velocita) || 55,
+          speed: Math.round((Number(tipoNemico?.velocita) || 55) * DIFFICOLTA),
           points: Number(tipoNemico?.punti_uccisione) || 10,
           colore: COLORI[tipo] || "#4ade80",
           hitCd: 0,
           wob: Math.random() * 6.28,
           dead: false
         });
+        /* la missione conta gli stessi nemici per tutti i giocatori */
+        if (idCatalogo) S.nemiciAffrontati.add(idCatalogo);
+        else if (tipoNemico?.id) S.nemiciAffrontati.add(Number(tipoNemico.id));
       }
       S.enemies = S.enemies.filter((e) => e.k == null || visti.has(e.k)).concat(nuovi);
     });
@@ -358,6 +381,9 @@ if (!sessione) {
       particelle(S.player.x, S.player.y, "#22e6a1", 8, 150);
     });
 
+    /* L'host decide la fine dell'ondata: il bonus arriva a tutti. */
+    conn.su("bonus", (m) => bonusOndata(Number(m.monete) || BONUS_ONDATA, Number(m.ondata) || S.ondataRemota));
+
     conn.su("entra", (a) => toast(`${a.nome} è entrato nell'arena`, "ok"));
     conn.su("esce", (a) => toast(`${a.nome} ha lasciato l'arena`));
   }
@@ -390,7 +416,7 @@ if (!sessione) {
       rete.mandaNemici(
         S.enemies
           .filter((e) => !e.dead)
-          .map((e) => [e.k, Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, e.tipo, e.r]),
+          .map((e) => [e.k, Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, e.tipo, e.r, e.id ?? null]),
         S.wave,
         {}
       );
@@ -465,7 +491,8 @@ if (!sessione) {
     if (ondata >= 3 && trova("tank")) pool.push(trova("tank"));
     if (ondata >= 4 && trova("bruto")) pool.push(trova("bruto"));
 
-    const quanti = Math.min(26, 4 + ondata * 2);
+    const baseQuanti = Math.min(38, 6 + ondata * 3);
+    const quanti = Math.min(60, Math.round(baseQuanti * fattoreGiocatori(contaGiocatori())));
     const lista = [];
     for (let i = 0; i < quanti; i++) {
       lista.push(pool[Math.floor(Math.random() * pool.length)]);
@@ -482,7 +509,7 @@ if (!sessione) {
   }
 
   function spawnaNemico(tipo) {
-    const scala = 1 + (S.wave - 1) * 0.12;
+    const scala = DIFFICOLTA * (1 + (S.wave - 1) * 0.14) * vitaConGiocatori(contaGiocatori());
     const hp = Math.max(1, Math.round(Number(tipo.salute) * scala));
     const ang = Math.random() * Math.PI * 2;
     const raggio = 620 + Math.random() * 200;
@@ -497,8 +524,8 @@ if (!sessione) {
       x, y,
       r: RAGGI[tipo.tipo] || 15,
       hp, maxHp: hp,
-      dmg: Number(tipo.danno) || 5,
-      speed: Number(tipo.velocita) || 55,
+      dmg: Math.round((Number(tipo.danno) || 5) * DIFFICOLTA),
+      speed: Math.round((Number(tipo.velocita) || 55) * DIFFICOLTA),
       points: Number(tipo.punti_uccisione) || 10,
       colore: COLORI[tipo.tipo] || "#4ade80",
       hitCd: 0,
@@ -774,9 +801,8 @@ if (!sessione) {
         if (S.riposo === 0) {
           S.riposo = 3.2;
           if (S.wave > 0) {
-            S.player.hp = Math.min(S.player.maxHp, S.player.hp + 10);
-            S.coins += 5;
-            toast(`Ondata ${S.wave} completata · +5 monete`, "ok");
+            bonusOndata(BONUS_ONDATA, S.wave);
+            rete?.mandaBonus(BONUS_ONDATA, S.wave);
           }
         }
         S.riposo -= dt;

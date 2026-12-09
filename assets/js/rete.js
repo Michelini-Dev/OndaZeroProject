@@ -10,6 +10,7 @@
  *    propri colpi e ricevono l'attribuzione delle uccisioni;
  *  - ogni colpo sparato viene annunciato agli altri: così vedono i proiettili
  *    dei compagni (solo disegno, il danno lo calcola chi lo applica);
+ *  - il bonus di fine ondata lo manda l'host, così è uguale per tutti;
  *  - se l'host sparisce per più di qualche secondo, il client successivo
  *    prende il ruolo in modo automatico.
  *
@@ -93,6 +94,12 @@ export async function connetti({ partitaId, io, live }) {
       return;
     }
 
+    /* bonus di fine ondata deciso dall'host */
+    if (m.t === "bonus") {
+      emetti("bonus", m);
+      return;
+    }
+
     if (m.t === "ciao") {
       if (altri.delete(m.da)) emetti("esce", m);
     }
@@ -165,6 +172,9 @@ export async function connetti({ partitaId, io, live }) {
     },
     mandaUccisione(chiave, uid, punti) {
       invia({ t: "uccisione", da: mioId, chiave, uid, punti });
+    },
+    mandaBonus(monete, ondata) {
+      invia({ t: "bonus", da: mioId, monete, ondata });
     },
     esci() {
       if (chiuso) return;

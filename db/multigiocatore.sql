@@ -188,6 +188,44 @@ as $$
     and me.gruppo_id is not null;
 $$;
 
+-- Classifica delle gilde: somma delle statistiche di tutti i membri.
+-- Ordinata per punti, poi per uccisioni.
+create or replace function public.classifica_gilde()
+returns jsonb
+language sql
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', t.id,
+        'nome', t.nome,
+        'membri', t.membri,
+        'uccisioni', t.uccisioni,
+        'ondata_record', t.ondata_record,
+        'punti', t.punti
+      )
+      order by t.punti desc, t.uccisioni desc, t.nome
+    ),
+    '[]'::jsonb
+  )
+  from (
+    select g.id,
+           g.nome,
+           count(distinct p.id)::int as membri,
+           coalesce(sum(s.uccisioni_totali), 0)::bigint as uccisioni,
+           coalesce(max(s.ondata_record), 0)::int as ondata_record,
+           coalesce(sum(s.punti_totali), 0)::bigint as punti
+      from gruppo g
+      left join giocatore p on p.gruppo_id = g.id
+      left join statistiche s on s.giocatore_id = p.id
+     group by g.id, g.nome
+     order by punti desc, uccisioni desc, g.nome
+     limit 50
+  ) t;
+$$;
+
 -- ----------------------------------------------------------------------------
 -- 3. Partita condivisa di gilda
 -- ----------------------------------------------------------------------------

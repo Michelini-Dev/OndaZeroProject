@@ -458,6 +458,24 @@ export async function membriGilda() {
   }];
 }
 
+export async function classificaGilde() {
+  const d = carica();
+  const g = giocatore();
+  const s = statistiche();
+  const lista = d.gruppo.map((gr) => {
+    const mia = gr.id === g.gruppo_id;
+    return {
+      id: gr.id,
+      nome: gr.nome,
+      membri: mia ? 1 : 0,
+      uccisioni: mia ? s.uccisioni_totali : 0,
+      ondata_record: mia ? s.ondata_record : 0,
+      punti: mia ? s.punti_totali : 0
+    };
+  });
+  return lista.sort((a, b) => b.punti - a.punti || b.uccisioni - a.uccisioni || a.nome.localeCompare(b.nome));
+}
+
 /* Nella demo la partita di gilda è la partita locale: il realtime passa da
    BroadcastChannel tra due schede dello stesso browser. */
 export async function avviaPartitaGilda(mappaId) {

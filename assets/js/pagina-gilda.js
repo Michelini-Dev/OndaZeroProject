@@ -28,6 +28,7 @@ if (p) {
   const contenuto = document.getElementById("gilda-contenuto");
   const membriBox = document.getElementById("membri");
   const membriHint = document.getElementById("membri-hint");
+  const classificaBox = document.getElementById("classifica-gilde");
 
   let gruppo = p.gruppo;
 
@@ -114,6 +115,34 @@ if (p) {
     }
   }
 
+  /* Classifica di tutte le gilde, a lato delle informazioni della mia. */
+  async function caricaClassifica() {
+    if (!classificaBox) return;
+    const intestazione = `
+      <div class="card-top">
+        <div><h3>Classifica gilde</h3><p>Punti e uccisioni di tutti i membri, sommati.</p></div>
+        <div class="card-icon">🏆</div>
+      </div>`;
+    classificaBox.innerHTML = `<div class="card">${intestazione}<div class="empty">Caricamento…</div></div>`;
+    try {
+      const lista = await db.classificaGilde();
+      const righe = lista.length
+        ? lista.map((g, i) => `
+          <div class="list-row${gruppo && g.id === gruppo.id ? " mine" : ""}">
+            <span class="rank">#${i + 1}</span>
+            <div class="grow">
+              <div class="title">${esc(g.nome)}</div>
+              <div class="sub">${num(g.membri)} ${Number(g.membri) === 1 ? "membro" : "membri"} · ${num(g.uccisioni)} uccisioni · record ondata ${num(g.ondata_record)}</div>
+            </div>
+            <div class="score"><b>${num(g.punti)}</b><span>punti</span></div>
+          </div>`).join("")
+        : `<div class="empty">Nessuna gilda in classifica.</div>`;
+      classificaBox.innerHTML = `<div class="card">${intestazione}<div class="list classifica" style="margin-top:14px">${righe}</div></div>`;
+    } catch (err) {
+      classificaBox.innerHTML = `<div class="card">${intestazione}<div class="empty">${esc(err.message || "Classifica non disponibile.")}</div></div>`;
+    }
+  }
+
   function collegaGilda() {
     document.getElementById("btn-copia")?.addEventListener("click", async () => {
       try {
@@ -173,6 +202,7 @@ if (p) {
     contenuto.innerHTML = gruppo ? membriHTML() : senzaHTML();
     collegaGilda();
     caricaMembri();
+    caricaClassifica();
   }
 
   render();

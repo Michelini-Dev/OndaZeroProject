@@ -391,6 +391,14 @@ export async function membriGilda() {
   return Array.isArray(data) ? data : [];
 }
 
+/* Classifica delle gilde (RPC classifica_gilde). */
+export async function classificaGilde() {
+  const c = await sb();
+  const { data, error } = await c.rpc("classifica_gilde");
+  if (error) throw new Error(traduci(error));
+  return Array.isArray(data) ? data : [];
+}
+
 /* Apre (o riusa) la partita condivisa della gilda e restituisce il suo id. */
 export async function avviaPartitaGilda(mappaId) {
   const c = await sb();
