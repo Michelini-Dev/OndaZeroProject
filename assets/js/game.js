@@ -59,6 +59,9 @@ const RAGGI = { base: 15, veloce: 12, tank: 20, bruto: 22, boss: 34 };
 const DIFFICOLTA = 1.5;
 const BONUS_ONDATA = 5;
 const CURA_ONDATA = 10;
+/* Tetto ai nemici VIVI nell'arena: l'ondata può chiederne molti di più, che
+   entrano uno alla volta quando gli altri muoiono. */
+const MAX_VIVI = 38;
 const fattoreGiocatori = (n) => 1 + Math.max(0, n - 1) * 0.5;
 const vitaConGiocatori = (n) => 1 + Math.max(0, n - 1) * 0.4;
 
@@ -491,8 +494,8 @@ if (!sessione) {
     if (ondata >= 3 && trova("tank")) pool.push(trova("tank"));
     if (ondata >= 4 && trova("bruto")) pool.push(trova("bruto"));
 
-    const baseQuanti = Math.min(38, 6 + ondata * 3);
-    const quanti = Math.min(60, Math.round(baseQuanti * fattoreGiocatori(contaGiocatori())));
+    /* Nessun tetto: +3 nemici a ogni ondata (per giocatore collegato). */
+    const quanti = Math.round((6 + ondata * 3) * fattoreGiocatori(contaGiocatori()));
     const lista = [];
     for (let i = 0; i < quanti; i++) {
       lista.push(pool[Math.floor(Math.random() * pool.length)]);
@@ -533,6 +536,43 @@ if (!sessione) {
       dead: false
     });
     S.nemiciAffrontati.add(tipo.id);
+  }
+
+  /* I nemici non si sovrappongono: si spingono a vicenda, così l'orda arriva
+     compatta invece di sembrare un solo nemico. */
+  function separaNemici() {
+    /* più giri: le catene di nemici vicini si assestano subito */
+    for (let giro = 0; giro < 3; giro++) {
+      for (let i = 0; i < S.enemies.length; i++) {
+        const a = S.enemies[i];
+        for (let j = i + 1; j < S.enemies.length; j++) {
+          const b = S.enemies[j];
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          const d2 = dx * dx + dy * dy;
+          const dmin = a.r + b.r;
+          if (d2 >= dmin * dmin) continue;
+          if (d2 < 0.01) {
+            /* stessa posizione: li separo a caso */
+            a.x -= 1;
+            b.x += 1;
+            continue;
+          }
+          const d = Math.sqrt(d2);
+          const spinta = (dmin - d) / 2;
+          dx /= d;
+          dy /= d;
+          a.x -= dx * spinta;
+          a.y -= dy * spinta;
+          b.x += dx * spinta;
+          b.y += dy * spinta;
+        }
+      }
+    }
+    for (const e of S.enemies) {
+      e.x = clamp(e.x, e.r, S.world.w - e.r);
+      e.y = clamp(e.y, e.r, S.world.h - e.r);
+    }
   }
 
   function particelle(x, y, colore, quanti, forza = 180) {
@@ -793,7 +833,8 @@ if (!sessione) {
     if (sonoHost()) {
       if (S.queue.length > 0) {
         S.spawnCd -= dt;
-        if (S.spawnCd <= 0) {
+        /* rispettiamo il tetto dei nemici vivi: i prossimi entrano quando uno muore */
+        if (S.spawnCd <= 0 && S.enemies.length < MAX_VIVI) {
           spawnaNemico(S.queue.shift());
           S.spawnCd = 0.32;
         }
@@ -870,6 +911,9 @@ if (!sessione) {
         }
       }
     }
+
+    /* l'host separa i nemici dopo il movimento */
+    if (host) separaNemici();
 
     /* collisioni proiettili/nemici (i proiettili dei compagni sono solo visivi) */
     for (const b of S.bullets) {
