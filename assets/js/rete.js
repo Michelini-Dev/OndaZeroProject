@@ -8,6 +8,8 @@
  *    ondate e manda la lista dei nemici agli altri;
  *  - i client ospiti mostrano i nemici ricevuti, mandano all'host i danni dei
  *    propri colpi e ricevono l'attribuzione delle uccisioni;
+ *  - ogni colpo sparato viene annunciato agli altri: così vedono i proiettili
+ *    dei compagni (solo disegno, il danno lo calcola chi lo applica);
  *  - se l'host sparisce per più di qualche secondo, il client successivo
  *    prende il ruolo in modo automatico.
  *
@@ -73,6 +75,11 @@ export async function connetti({ partitaId, io, live }) {
     if (m.t === "nemici") {
       ultimiNemici = adesso;
       emetti("nemici", m);
+      return;
+    }
+
+    if (m.t === "sparo") {
+      emetti("sparo", m);
       return;
     }
 
@@ -149,6 +156,9 @@ export async function connetti({ partitaId, io, live }) {
     },
     mandaNemici(lista, ondata, uccisioni) {
       invia({ t: "nemici", da: mioId, ondata, uccisioni, lista });
+    },
+    mandaSparo(dati) {
+      invia({ t: "sparo", da: mioId, ...dati });
     },
     mandaColpo(chiave, danno) {
       invia({ t: "colpo", da: mioId, chiave, danno });

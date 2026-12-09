@@ -188,6 +188,7 @@ if (!sessione) {
     inUso: new Set(),
     netT: 0,
     ondataRemota: 1,
+    eroHost: false,
     buffs: { danno: 0, dannoMul: 1, cadenzaMul: 1, cadenzaT: 0, velMul: 1, scudo: 0, droneT: 0, slowMul: 1 }
   };
 
@@ -260,6 +261,7 @@ if (!sessione) {
     S.buffs = { danno: 0, dannoMul: 1, cadenzaMul: 1, cadenzaT: 0, velMul: 1, scudo: 0, droneT: 0, slowMul: 1 };
     S.netT = 0;
     S.ondataRemota = 1;
+    S.eroHost = false;
     S.cam.x = clamp(S.player.x - V.w / 2, 0, Math.max(0, S.world.w - V.w));
     S.cam.y = clamp(S.player.y - V.h / 2, 0, Math.max(0, S.world.h - V.h));
     aggiornaTagMappa();
@@ -285,6 +287,8 @@ if (!sessione) {
       for (const riga of m.lista || []) {
         const [chiave, x, y, hp, maxHp, tipo, raggio] = riga;
         visti.add(chiave);
+        /* se un giorno prendo io il ruolo di host, non devo riusare queste chiavi */
+        if (chiave >= prossimaChiave) prossimaChiave = chiave + 1;
         const noto = S.enemies.find((e) => e.k === chiave);
         if (noto) {
           noto.tx = x;
@@ -306,7 +310,8 @@ if (!sessione) {
           hp,
           maxHp,
           dmg: Number(tipoNemico?.danno) || 5,
-          speed: 0,
+          /* la velocità serve se questo client prende il ruolo di host */
+          speed: Number(tipoNemico?.velocita) || 55,
           points: Number(tipoNemico?.punti_uccisione) || 10,
           colore: COLORI[tipo] || "#4ade80",
           hitCd: 0,
@@ -323,8 +328,27 @@ if (!sessione) {
       const e = S.enemies.find((x) => x.k === m.chiave);
       if (!e || e.dead) return;
       e.hp -= Number(m.danno) || 0;
+      /* chi ha sparato il colpo: serve per attribuire l'uccisione */
+      e.tiratore = m.da;
       particelle(e.x, e.y, e.colore, 3, 90);
-      if (e.hp <= 0) assegnaUccisione(e);
+      if (e.hp <= 0) assegnaUccisione(e, m.da);
+    });
+
+    /* Proiettili dei compagni: solo disegno, il danno lo applica chi spara
+       in locale oppure l'host per gli ospiti. */
+    conn.su("sparo", (m) => {
+      const ang = Number(m.ang) || 0;
+      S.bullets.push({
+        x: Number(m.x) || 0,
+        y: Number(m.y) || 0,
+        vx: Math.cos(ang) * 880,
+        vy: Math.sin(ang) * 880,
+        dmg: 0,
+        life: 0.85,
+        remoto: true,
+        colore: m.colore || "#38bdf8"
+      });
+      if (S.bullets.length > 160) S.bullets.splice(0, S.bullets.length - 160);
     });
 
     /* L'host attribuisce l'uccisione a chi ha sparato il colpo finale. */
@@ -340,6 +364,13 @@ if (!sessione) {
 
   function sincronizzaRete(dt) {
     if (!rete) return;
+
+    /* Sono appena diventato host (l'host precedente è uscito): continuo
+       l'ondata in corso invece di ripartire dalla prima. */
+    const hostOra = rete.sonoHost();
+    if (hostOra && !S.eroHost) S.wave = Math.max(S.wave, Number(S.ondataRemota) || 0);
+    S.eroHost = hostOra;
+
     S.netT -= dt;
     if (S.netT > 0) return;
     S.netT = 0.12;
@@ -514,13 +545,21 @@ if (!sessione) {
     S.player.aim = ang;
     S.player.fireCd = cadenzaAttuale();
     S.player.flash = 0.07;
-    S.bullets.push({
+    const colpo = {
       x: S.player.x + Math.cos(ang) * (S.player.r + 6),
       y: S.player.y + Math.sin(ang) * (S.player.r + 6),
       vx: Math.cos(ang) * 880,
       vy: Math.sin(ang) * 880,
       dmg: dannoAttuale(),
       life: 0.85
+    };
+    S.bullets.push(colpo);
+    /* gli altri giocatori devono vedere il proiettile, non solo il danno */
+    rete?.mandaSparo({
+      x: Math.round(colpo.x),
+      y: Math.round(colpo.y),
+      ang,
+      colore: S.colore
     });
   }
 
@@ -588,24 +627,33 @@ if (!sessione) {
       : `<span class="hint">Inventario vuoto: compra oggetti nel negozio.</span>`;
   }
 
-  function assegnaUccisione(e) {
+  function assegnaUccisione(e, tiratore = null) {
     e.dead = true;
-    guadagna(e.points);
+    const chi = tiratore || e.tiratore || (rete ? rete.mioId : null);
+    /* le statistiche le guadagna chi ha sparato il colpo finale */
+    if (!rete || chi === rete.mioId) guadagna(e.points);
     particelle(e.x, e.y, e.colore, 12, 200);
     S.shake = Math.min(1, S.shake + 0.12);
-    if (rete && e.k != null) rete.mandaUccisione(e.k, rete.mioId, e.points);
+    if (rete && e.k != null) rete.mandaUccisione(e.k, chi, e.points);
   }
 
   /** Granata EMP: colpisce i nemici intorno al giocatore e li stordisce. */
   function emp() {
+    const host = sonoHost();
     for (const e of S.enemies) {
       if (dist2(S.player.x, S.player.y, e.x, e.y) > 620 ** 2) continue;
+      particelle(e.x, e.y, "#38bdf8", 6, 170);
+      if (!host) {
+        /* come i proiettili: il danno lo applica l'host */
+        if (e.k != null) rete?.mandaColpo(e.k, 45);
+        continue;
+      }
       e.hp -= 45;
       e.stun = Math.max(e.stun || 0, 2.2);
-      particelle(e.x, e.y, "#38bdf8", 6, 170);
-      if (e.hp <= 0 && !e.dead) assegnaUccisione(e);
+      e.tiratore = rete ? rete.mioId : null;
+      if (e.hp <= 0 && !e.dead) assegnaUccisione(e, rete ? rete.mioId : null);
     }
-    S.enemies = S.enemies.filter((e) => !e.dead);
+    if (host) S.enemies = S.enemies.filter((e) => !e.dead);
     S.shake = Math.min(1, S.shake + 0.35);
   }
 
@@ -797,8 +845,9 @@ if (!sessione) {
       }
     }
 
-    /* collisioni proiettili/nemici */
+    /* collisioni proiettili/nemici (i proiettili dei compagni sono solo visivi) */
     for (const b of S.bullets) {
+      if (b.remoto) continue;
       for (const e of S.enemies) {
         if (e.dead) continue;
         if (dist2(b.x, b.y, e.x, e.y) < (e.r + 4) ** 2) {
@@ -810,7 +859,8 @@ if (!sessione) {
             break;
           }
           e.hp -= b.dmg;
-          if (e.hp <= 0) assegnaUccisione(e);
+          e.tiratore = rete ? rete.mioId : null;
+          if (e.hp <= 0) assegnaUccisione(e, rete ? rete.mioId : null);
           break;
         }
       }
@@ -930,18 +980,34 @@ if (!sessione) {
       }
     }
 
-    /* proiettili */
-    ctx.strokeStyle = "#22e6a1";
+    /* proiettili: prima i miei, poi quelli dei compagni (colore del tiratore) */
     ctx.lineWidth = 3;
+    ctx.strokeStyle = "#22e6a1";
     ctx.shadowColor = "#22e6a1";
     ctx.shadowBlur = 12;
     ctx.beginPath();
     for (const b of S.bullets) {
+      if (b.remoto) continue;
       const n = Math.hypot(b.vx, b.vy) || 1;
       ctx.moveTo(b.x, b.y);
       ctx.lineTo(b.x - (b.vx / n) * 14, b.y - (b.vy / n) * 14);
     }
     ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    for (const b of S.bullets) {
+      if (!b.remoto) continue;
+      const n = Math.hypot(b.vx, b.vy) || 1;
+      ctx.strokeStyle = b.colore;
+      ctx.shadowColor = b.colore;
+      ctx.shadowBlur = 10;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - (b.vx / n) * 14, b.y - (b.vy / n) * 14);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
 
     /* giocatore */
