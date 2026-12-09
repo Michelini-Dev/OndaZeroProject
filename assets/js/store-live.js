@@ -11,6 +11,11 @@ import { CONFIG } from "./config.js";
 
 let _client = null;
 
+/** Client Supabase condiviso (lo usa anche assets/js/rete.js per il realtime). */
+export async function client() {
+  return sb();
+}
+
 async function sb() {
   if (!_client) {
     const mod = await import("https://esm.sh/@supabase/supabase-js@2");
@@ -351,6 +356,49 @@ export async function usaOggetto(oggettoId) {
 }
 
 /* Cambia il colore del personaggio (RPC imposta_colore). */
+/* ---------------- gilde ---------------- */
+
+function gildaDati(riga) {
+  const g = uno(riga);
+  return g ? { id: g.id, nome: g.nome, codice_invito: g.codice_invito, membri_max: g.membri_max } : null;
+}
+
+export async function creaGilda(nome) {
+  const c = await sb();
+  const { data, error } = await c.rpc("crea_gilda", { p_nome: String(nome || "").trim() });
+  if (error) throw new Error(traduci(error));
+  return gildaDati(data);
+}
+
+export async function entraInGilda(codice) {
+  const c = await sb();
+  const { data, error } = await c.rpc("entra_in_gilda", { p_codice: String(codice || "").trim() });
+  if (error) throw new Error(traduci(error));
+  return gildaDati(data);
+}
+
+export async function esciDaGilda() {
+  const c = await sb();
+  const { data, error } = await c.rpc("esci_dalla_gilda");
+  if (error) throw new Error(traduci(error));
+  return Boolean(data);
+}
+
+export async function membriGilda() {
+  const c = await sb();
+  const { data, error } = await c.rpc("membri_gilda");
+  if (error) throw new Error(traduci(error));
+  return Array.isArray(data) ? data : [];
+}
+
+/* Apre (o riusa) la partita condivisa della gilda e restituisce il suo id. */
+export async function avviaPartitaGilda(mappaId) {
+  const c = await sb();
+  const { data, error } = await c.rpc("avvia_partita_gilda", { p_mappa: mappaId });
+  if (error) throw new Error(traduci(error));
+  return data;
+}
+
 export async function impostaColore(colore) {
   const c = await sb();
   const { data, error } = await c.rpc("imposta_colore", {

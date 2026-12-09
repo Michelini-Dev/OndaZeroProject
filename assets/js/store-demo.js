@@ -391,6 +391,92 @@ export async function usaOggetto(oggettoId) {
   return { id: o.id, nome: o.nome };
 }
 
+/* ---------------- gilde ---------------- */
+
+const CODICI = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function codiceInvito() {
+  const p = (n) => Array.from({ length: n }, () => CODICI[Math.floor(Math.random() * CODICI.length)]).join("");
+  return `${p(4)}-${p(3)}`;
+}
+
+export async function creaGilda(nome) {
+  const d = carica();
+  const g = giocatore();
+  const n = String(nome || "").trim();
+  if (n.length < 3) throw new Error("Nome della gilda troppo corto (minimo 3 caratteri)");
+  if (n.length > 40) throw new Error("Nome della gilda troppo lungo (massimo 40 caratteri)");
+  if (g.gruppo_id) throw new Error("Sei già in una gilda: esci prima di crearne una nuova");
+
+  let codice = codiceInvito();
+  while (d.gruppo.some((x) => x.codice_invito === codice)) codice = codiceInvito();
+
+  const nuova = { id: nextId(d.gruppo), nome: n, codice_invito: codice, membri_max: 8, data_creazione: now() };
+  d.gruppo.push(nuova);
+  g.gruppo_id = nuova.id;
+  salva();
+  return { id: nuova.id, nome: nuova.nome, codice_invito: nuova.codice_invito, membri_max: nuova.membri_max };
+}
+
+export async function entraInGilda(codice) {
+  const d = carica();
+  const g = giocatore();
+  const c = String(codice || "").trim().toUpperCase();
+  if (!c) throw new Error("Inserisci il codice invito");
+  const gruppo = d.gruppo.find((x) => x.codice_invito === c);
+  if (!gruppo) throw new Error("Codice invito non valido");
+  if (g.gruppo_id === gruppo.id) throw new Error("Fai già parte di questa gilda");
+  g.gruppo_id = gruppo.id;
+  salva();
+  return { id: gruppo.id, nome: gruppo.nome, codice_invito: gruppo.codice_invito, membri_max: gruppo.membri_max };
+}
+
+export async function esciDaGilda() {
+  const d = carica();
+  const g = giocatore();
+  if (!g.gruppo_id) return false;
+  const vecchio = g.gruppo_id;
+  g.gruppo_id = null;
+  /* nella demo l'utente è l'unico membro possibile: la gilda si cancella */
+  if (vecchio !== 1) d.gruppo = d.gruppo.filter((x) => x.id !== vecchio);
+  salva();
+  return true;
+}
+
+export async function membriGilda() {
+  const d = carica();
+  const g = giocatore();
+  if (!g.gruppo_id) return [];
+  const s = statistiche();
+  return [{
+    id: g.id,
+    username: g.username,
+    colore: g.colore,
+    livello: g.livello,
+    esperienza: g.esperienza,
+    uccisioni_totali: s.uccisioni_totali,
+    ondata_record: s.ondata_record
+  }];
+}
+
+/* Nella demo la partita di gilda è la partita locale: il realtime passa da
+   BroadcastChannel tra due schede dello stesso browser. */
+export async function avviaPartitaGilda(mappaId) {
+  const d = carica();
+  const g = giocatore();
+  if (!g.gruppo_id) throw new Error("Entra in una gilda per giocare in gruppo");
+
+  const aperta = d.partita
+    .filter((p) => p.gruppo_id === g.gruppo_id && p.mappa_id === Number(mappaId) && p.aperta !== false)
+    .sort((a, b) => b.id - a.id)[0];
+  if (aperta) return aperta.id;
+
+  const id = await avviaPartita(mappaId);
+  const p = d.partita.find((x) => x.id === id);
+  if (p) p.aperta = true;
+  salva();
+  return id;
+}
+
 /* ---------------- personalizzazione ---------------- */
 export async function impostaColore(colore) {
   const c = String(colore || "").toLowerCase();

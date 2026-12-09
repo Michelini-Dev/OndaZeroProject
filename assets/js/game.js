@@ -3,7 +3,7 @@
  * I parametri dei nemici (vita, danno, velocità, punti) arrivano dalla tabella
  * NEMICO; mappa, missione e statistiche dagli altri dati del database.
  */
-import { db } from "./store.js";
+import { db, live } from "./store.js";
 import { toast, num, durata, esc } from "./ui.js";
 import { effetto } from "./oggetti-uso.js";
 import { stileMappa, disegnaSfondo } from "./mappe-stile.js";
@@ -38,7 +38,10 @@ const UI = {
   oggettiLista: document.getElementById("oggetti-lista"),
   mapTag: document.getElementById("map-tag"),
   mapNome: document.getElementById("map-nome"),
-  mapInfo: document.getElementById("map-info")
+  mapInfo: document.getElementById("map-info"),
+  gildaBox: document.getElementById("gilda-box"),
+  chkGilda: document.getElementById("chk-gilda"),
+  gildaSub: document.getElementById("gilda-sub")
 };
 
 const COLORI = {
@@ -102,6 +105,27 @@ if (!sessione) {
     }
   }
 
+  /* profilo e gilda: la partita di gruppo si attiva solo per chi ha una gilda */
+  let profilo = null;
+  try {
+    profilo = await db.profilo();
+  } catch (err) {
+    console.warn("[arena] profilo non leggibile:", err.message || err);
+  }
+
+  if (profilo?.gruppo) {
+    if (UI.gildaBox) UI.gildaBox.hidden = false;
+    if (UI.chkGilda) UI.chkGilda.checked = true;
+    if (UI.gildaSub) UI.gildaSub.textContent = `Gilda ${profilo.gruppo.nome} · stessa arena per tutti i membri.`;
+    db.membriGilda?.()
+      .then((membri) => {
+        if (UI.gildaSub && membri?.length > 1) {
+          UI.gildaSub.textContent = `Gilda ${profilo.gruppo.nome} · ${membri.length} membri`;
+        }
+      })
+      .catch(() => {});
+  }
+
   if (!mappe.length) {
     UI.startSub.textContent = "Le mappe non sono disponibili in questo momento.";
     infoMappe = erroreMappe
@@ -162,8 +186,17 @@ if (!sessione) {
     colore: "#38bdf8",
     oggettiAttivi: new Set(),
     inUso: new Set(),
+    netT: 0,
+    ondataRemota: 1,
     buffs: { danno: 0, dannoMul: 1, cadenzaMul: 1, cadenzaT: 0, velMul: 1, scudo: 0, droneT: 0, slowMul: 1 }
   };
+
+  /* Arena di gilda: `rete` è null in partita singola. */
+  let rete = null;
+  let prossimaChiave = 1;
+  const coppia = () => Boolean(rete);
+  const sonoHost = () => !rete || rete.sonoHost();
+  const ondataAttuale = () => Math.max(1, coppia() && !sonoHost() ? S.ondataRemota : S.wave);
 
   const keys = new Set();
   const stick = { active: false, ox: 0, oy: 0, dx: 0, dy: 0 };
@@ -225,17 +258,119 @@ if (!sessione) {
     S.oggettiAttivi = new Set();
     S.inUso = new Set();
     S.buffs = { danno: 0, dannoMul: 1, cadenzaMul: 1, cadenzaT: 0, velMul: 1, scudo: 0, droneT: 0, slowMul: 1 };
+    S.netT = 0;
+    S.ondataRemota = 1;
     S.cam.x = clamp(S.player.x - V.w / 2, 0, Math.max(0, S.world.w - V.w));
     S.cam.y = clamp(S.player.y - V.h / 2, 0, Math.max(0, S.world.h - V.h));
     aggiornaTagMappa();
     aggiornaHUD(true);
   }
 
+  /* ---------------------------------------------------------------- */
+  /* arena condivisa                                                  */
+  /* ---------------------------------------------------------------- */
+  function guadagna(punti) {
+    S.kills += 1;
+    S.points += punti;
+    S.coins += Math.max(1, Math.round(punti / 3));
+  }
+
+  /** Aggancia gli eventi del canale di gilda alla partita locale. */
+  function collegaRete(conn) {
+    conn.su("nemici", (m) => {
+      if (conn.sonoHost()) return;
+      S.ondataRemota = Number(m.ondata) || 1;
+      const visti = new Set();
+      const nuovi = [];
+      for (const riga of m.lista || []) {
+        const [chiave, x, y, hp, maxHp, tipo, raggio] = riga;
+        visti.add(chiave);
+        const noto = S.enemies.find((e) => e.k === chiave);
+        if (noto) {
+          noto.tx = x;
+          noto.ty = y;
+          noto.hp = hp;
+          noto.maxHp = maxHp;
+          continue;
+        }
+        const tipoNemico = catalogo.find((n) => n.tipo === tipo);
+        nuovi.push({
+          k: chiave,
+          nome: tipoNemico?.nome || tipo,
+          tipo,
+          x,
+          y,
+          tx: x,
+          ty: y,
+          r: raggio || RAGGI[tipo] || 15,
+          hp,
+          maxHp,
+          dmg: Number(tipoNemico?.danno) || 5,
+          speed: 0,
+          points: Number(tipoNemico?.punti_uccisione) || 10,
+          colore: COLORI[tipo] || "#4ade80",
+          hitCd: 0,
+          wob: Math.random() * 6.28,
+          dead: false
+        });
+      }
+      S.enemies = S.enemies.filter((e) => e.k == null || visti.has(e.k)).concat(nuovi);
+    });
+
+    /* L'host applica i danni dei colpi degli altri giocatori. */
+    conn.su("colpo", (m) => {
+      if (!conn.sonoHost()) return;
+      const e = S.enemies.find((x) => x.k === m.chiave);
+      if (!e || e.dead) return;
+      e.hp -= Number(m.danno) || 0;
+      particelle(e.x, e.y, e.colore, 3, 90);
+      if (e.hp <= 0) assegnaUccisione(e);
+    });
+
+    /* L'host attribuisce l'uccisione a chi ha sparato il colpo finale. */
+    conn.su("uccisione", (m) => {
+      if (m.uid !== conn.mioId) return;
+      guadagna(Number(m.punti) || 10);
+      particelle(S.player.x, S.player.y, "#22e6a1", 8, 150);
+    });
+
+    conn.su("entra", (a) => toast(`${a.nome} è entrato nell'arena`, "ok"));
+    conn.su("esce", (a) => toast(`${a.nome} ha lasciato l'arena`));
+  }
+
+  function sincronizzaRete(dt) {
+    if (!rete) return;
+    S.netT -= dt;
+    if (S.netT > 0) return;
+    S.netT = 0.12;
+
+    rete.mandaStato({
+      nome: profilo?.username || "Pilota",
+      colore: S.colore,
+      x: Math.round(S.player.x),
+      y: Math.round(S.player.y),
+      aim: S.player.aim,
+      hp: Math.round(S.player.hp),
+      maxHp: S.player.maxHp,
+      uccisioni: S.kills
+    });
+
+    if (rete.sonoHost()) {
+      rete.mandaNemici(
+        S.enemies
+          .filter((e) => !e.dead)
+          .map((e) => [e.k, Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, e.tipo, e.r]),
+        S.wave,
+        {}
+      );
+    }
+  }
+
   async function avvia() {
     if (!mappe.length) return;
     S.mappaId = Number(UI.selMappa.value) || S.mappaId;
     try {
-      const profilo = await db.profilo();
+      profilo = (await db.profilo()) || profilo;
       S.colore = profilo?.colore || "#38bdf8";
     } catch {
       S.colore = "#38bdf8";
@@ -246,13 +381,38 @@ if (!sessione) {
       S.oggetti = [];
       toast("Inventario non leggibile: " + (err.message || "errore di rete"), "error");
     }
+
+    rete?.esci();
+    rete = null;
+    const conGilda = Boolean(UI.chkGilda?.checked && profilo?.gruppo);
+
     nuovoStato();
     try {
-      S.partitaId = await db.avviaPartita(S.mappaId);
+      S.partitaId = conGilda ? await db.avviaPartitaGilda(S.mappaId) : await db.avviaPartita(S.mappaId);
     } catch (err) {
       S.partitaId = null;
-      toast("Partita non registrata: " + (err.message || "errore di rete"), "error");
+      if (conGilda) toast("Gilda non disponibile: partita in singolo. " + (err.message || ""), "error");
+      else toast("Partita non registrata: " + (err.message || "errore di rete"), "error");
     }
+
+    /* partita di gilda: apre il canale condiviso dell'arena */
+    if (conGilda && S.partitaId != null) {
+      try {
+        const { connetti } = await import("./rete.js");
+        rete = await connetti({
+          partitaId: S.partitaId,
+          io: { id: sessione.id, nome: profilo.username, colore: S.colore },
+          live
+        });
+        collegaRete(rete);
+        toast(`Arena di gilda · ${profilo.gruppo.nome}`, "ok");
+      } catch (err) {
+        rete = null;
+        toast("Arena condivisa non disponibile: giochi in singolo.", "error");
+        console.warn("[arena] rete non disponibile:", err);
+      }
+    }
+
     UI.ovStart.classList.add("hidden");
     UI.ovFine.classList.add("hidden");
     UI.ovPausa.classList.add("hidden");
@@ -299,6 +459,7 @@ if (!sessione) {
     const y = clamp(S.player.y + Math.sin(ang) * raggio, 40, S.world.h - 40);
 
     S.enemies.push({
+      k: rete ? prossimaChiave++ : null,
       id: tipo.id,
       nome: tipo.nome,
       tipo: tipo.tipo,
@@ -364,7 +525,7 @@ if (!sessione) {
   }
 
   function aggiornaHUD(force = false) {
-    UI.ondata.textContent = Math.max(1, S.wave);
+    UI.ondata.textContent = ondataAttuale();
     UI.uccisi.textContent = S.kills;
     UI.monete.textContent = S.coins;
     UI.tempo.textContent = durata(S.t);
@@ -429,11 +590,10 @@ if (!sessione) {
 
   function assegnaUccisione(e) {
     e.dead = true;
-    S.kills += 1;
-    S.points += e.points;
-    S.coins += Math.max(1, Math.round(e.points / 3));
+    guadagna(e.points);
     particelle(e.x, e.y, e.colore, 12, 200);
     S.shake = Math.min(1, S.shake + 0.12);
+    if (rete && e.k != null) rete.mandaUccisione(e.k, rete.mioId, e.points);
   }
 
   /** Granata EMP: colpisce i nemici intorno al giocatore e li stordisce. */
@@ -554,26 +714,28 @@ if (!sessione) {
 
     if (S.player.fireCd <= 0) spara();
 
-    /* ondate */
-    if (S.queue.length > 0) {
-      S.spawnCd -= dt;
-      if (S.spawnCd <= 0) {
-        spawnaNemico(S.queue.shift());
-        S.spawnCd = 0.32;
-      }
-    } else if (S.enemies.length === 0) {
-      if (S.riposo === 0) {
-        S.riposo = 3.2;
-        if (S.wave > 0) {
-          S.player.hp = Math.min(S.player.maxHp, S.player.hp + 10);
-          S.coins += 5;
-          toast(`Ondata ${S.wave} completata · +5 monete`, "ok");
+    /* ondate: in arena di gilda le decide solo l'host */
+    if (sonoHost()) {
+      if (S.queue.length > 0) {
+        S.spawnCd -= dt;
+        if (S.spawnCd <= 0) {
+          spawnaNemico(S.queue.shift());
+          S.spawnCd = 0.32;
         }
-      }
-      S.riposo -= dt;
-      if (S.riposo <= 0) {
-        S.riposo = 0;
-        iniziaOndata();
+      } else if (S.enemies.length === 0) {
+        if (S.riposo === 0) {
+          S.riposo = 3.2;
+          if (S.wave > 0) {
+            S.player.hp = Math.min(S.player.maxHp, S.player.hp + 10);
+            S.coins += 5;
+            toast(`Ondata ${S.wave} completata · +5 monete`, "ok");
+          }
+        }
+        S.riposo -= dt;
+        if (S.riposo <= 0) {
+          S.riposo = 0;
+          iniziaOndata();
+        }
       }
     }
 
@@ -586,19 +748,31 @@ if (!sessione) {
     S.bullets = S.bullets.filter((b) => b.life > 0 && b.x > -40 && b.y > -40 && b.x < S.world.w + 40 && b.y < S.world.h + 40);
 
     /* nemici */
+    const host = sonoHost();
     for (const e of S.enemies) {
       e.hitCd = Math.max(0, e.hitCd - dt);
       e.stun = Math.max(0, (e.stun || 0) - dt);
       if (e.stun > 0) continue;
-      const ex = S.player.x - e.x;
-      const ey = S.player.y - e.y;
-      const d = Math.hypot(ex, ey) || 1;
-      e.wob += dt * 3;
-      const wobble = Math.sin(e.wob) * 0.25;
-      e.x += ((ex / d) - (ey / d) * wobble) * e.speed * S.buffs.slowMul * dt;
-      e.y += ((ey / d) + (ex / d) * wobble) * e.speed * S.buffs.slowMul * dt;
-      e.x = clamp(e.x, e.r, S.world.w - e.r);
-      e.y = clamp(e.y, e.r, S.world.h - e.r);
+
+      if (host) {
+        const ex = S.player.x - e.x;
+        const ey = S.player.y - e.y;
+        const d = Math.hypot(ex, ey) || 1;
+        e.wob += dt * 3;
+        const wobble = Math.sin(e.wob) * 0.25;
+        e.x += ((ex / d) - (ey / d) * wobble) * e.speed * S.buffs.slowMul * dt;
+        e.y += ((ey / d) + (ex / d) * wobble) * e.speed * S.buffs.slowMul * dt;
+        e.x = clamp(e.x, e.r, S.world.w - e.r);
+        e.y = clamp(e.y, e.r, S.world.h - e.r);
+      } else if (e.tx != null) {
+        /* ospite: il nemico si muove dove dice l'host */
+        const k = Math.min(1, dt * 12);
+        e.x += (e.tx - e.x) * k;
+        e.y += (e.ty - e.y) * k;
+        e.wob += dt * 3;
+      }
+
+      const d = Math.hypot(S.player.x - e.x, S.player.y - e.y) || 1;
 
       if (d < e.r + S.player.r && e.hitCd === 0) {
         e.hitCd = 0.65;
@@ -628,9 +802,14 @@ if (!sessione) {
       for (const e of S.enemies) {
         if (e.dead) continue;
         if (dist2(b.x, b.y, e.x, e.y) < (e.r + 4) ** 2) {
-          e.hp -= b.dmg;
           b.life = 0;
           particelle(b.x, b.y, e.colore, 3, 90);
+          if (!host) {
+            /* il danno lo applica l'host, che possiede la simulazione */
+            if (e.k != null) rete.mandaColpo(e.k, b.dmg);
+            break;
+          }
+          e.hp -= b.dmg;
           if (e.hp <= 0) assegnaUccisione(e);
           break;
         }
@@ -801,6 +980,41 @@ if (!sessione) {
     ctx.fill();
     ctx.restore();
 
+    /* compagni di gilda collegati */
+    for (const a of rete ? rete.altri : []) {
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(a.aim || 0);
+      ctx.shadowColor = a.colore;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fillStyle = "#0f2233";
+      ctx.fill();
+      ctx.strokeStyle = a.colore;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = a.colore;
+      ctx.globalAlpha = 0.5;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+      ctx.restore();
+
+      const w = 44;
+      ctx.fillStyle = "rgba(0,0,0,.55)";
+      ctx.fillRect(a.x - w / 2, a.y - 40, w, 4);
+      ctx.fillStyle = a.colore;
+      ctx.fillRect(a.x - w / 2, a.y - 40, w * clamp(a.hp / (a.maxHp || 100), 0, 1), 4);
+      ctx.fillStyle = "rgba(230,240,255,.92)";
+      ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(a.nome, a.x, a.y - 46);
+      ctx.textAlign = "left";
+    }
+
     ctx.restore();
 
     /* indicatore nemici fuori schermo */
@@ -828,6 +1042,7 @@ if (!sessione) {
       return;
     }
     update(dt);
+    sincronizzaRete(dt);
     draw();
   }
   requestAnimationFrame(loop);
@@ -840,6 +1055,8 @@ if (!sessione) {
     S.over = true;
     S.running = false;
     UI.oggettiBarra.hidden = true;
+    rete?.esci();
+    rete = null;
 
     const secondi = Math.round(S.t);
     let esito = null;
@@ -849,7 +1066,7 @@ if (!sessione) {
         esito = await db.chiudiPartita({
           partitaId: S.partitaId,
           durata: secondi,
-          ondata: Math.max(1, S.wave),
+          ondata: ondataAttuale(),
           uccisioni: S.kills,
           punti: S.points,
           monete: S.coins,
@@ -865,7 +1082,7 @@ if (!sessione) {
     UI.ovPausa.classList.add("hidden");
     UI.ovFine.classList.remove("hidden");
     UI.fineEyebrow.textContent = motivo === "distrutto" ? "Sei stato distrutto" : "Partita conclusa";
-    UI.fineTitolo.textContent = esito?.completata ? "Missione completata!" : `Ondata ${Math.max(1, S.wave)}`;
+    UI.fineTitolo.textContent = esito?.completata ? "Missione completata!" : `Ondata ${ondataAttuale()}`;
     UI.fineSub.innerHTML = esito
       ? `Hai guadagnato <b>${num(S.coins)}</b> monete${esito.premioMonete ? ` + <b>${num(esito.premioMonete)}</b> di premio` : ""}${esito.xp ? ` e <b>${num(esito.xp)}</b> xp` : ""}.`
       : "Partita non registrata sul database.";

@@ -60,6 +60,7 @@ repo/
     ├── uso-oggetti.sql         # RPC usa_oggetto per i database già creati
     ├── limiti-giornalieri.sql  # scorte giornaliere e copie possedute
     ├── colore-giocatore.sql    # colore del personaggio (colonna + RPC)
+    ├── multigiocatore.sql      # gilde e partita condivisa
     └── schemaER.png            # diagramma E/R del progetto
 ```
 
@@ -85,8 +86,9 @@ Con VS Code va benissimo anche l'estensione *Live Server*.
 3. Crea una seconda query con `db/seed.sql` → *Run*.
 
    Se il database esisteva già da una versione precedente, esegui anche
-   `db/limiti-giornalieri.sql` (scorte giornaliere e copie degli oggetti) e
-   `db/colore-giocatore.sql` (colore del personaggio).
+   `db/limiti-giornalieri.sql` (scorte giornaliere e copie degli oggetti),
+   `db/colore-giocatore.sql` (colore del personaggio) e
+   `db/multigiocatore.sql` (gilde e arena condivisa).
 
 4. **Project Settings → API**: copia *Project URL* e *anon public key* e
    incollali in `assets/js/config.js`:
@@ -184,6 +186,14 @@ funzionano sia nella radice di Vercel sia nella sottocartella di GitHub Pages.
   condizionatori e insegne neon sui Tetti, nucleo e taniche nella Sala del
   Reattore. Le decorazioni sono solo scenografia: non bloccano il movimento.
   I profili sono in `assets/js/mappe-stile.js`.
+- **Gilda e arena condivisa**: nella pagina *Gilda* si crea un gruppo (nome e
+  codice invito) o si entra con un codice. In `gioca.html` la casella *Gioca con
+  la gilda* apre la stessa partita per tutti i membri: ogni giocatore vede gli
+  altri, colpisce gli stessi nemici e la sua uccisione gli viene accreditata.
+  Un client è l'host (simula le ondate e manda la lista dei nemici); gli altri
+  mandano solo i propri colpi. Se l'host esce, il client successivo prende il
+  ruolo. Il traffico è effimero (Supabase Realtime in live, BroadcastChannel in
+  demo): nessuna scrittura per frame sul database.
 - **Colore del personaggio**: nella card *Account* della home ci sono otto
   pastiglie di colore. Un clic salva la scelta con la RPC `imposta_colore`
   (colonna `GIOCATORE.colore`, formato `#rrggbb`) e l'arena disegna il giocatore
@@ -208,7 +218,8 @@ missione(id, titolo, descrizione, quantita_obiettivo, premio_xp, premio_monete, 
 giocatore(id→auth.users, username, data_registrazione, esperienza, livello, monete, colore, gruppo_id→gruppo)
 statistiche(giocatore_id→giocatore, partite_giocate, uccisioni_totali, morti_totali, ondata_record, punti_totali)
 inventario(giocatore_id→giocatore, capacita)
-partita(id, gruppo_id→gruppo, mappa_id→mappa, data_inizio, durata_sec, ondata)
+partita(id, gruppo_id→gruppo, mappa_id→mappa, data_inizio, durata_sec, ondata, aperta)
+partecipa(partita_id, giocatore_id, data_ingresso)                              -- N:M
 nemico(id, partita_id→partita, nome, tipo, salute, danno, velocita, punti_uccisione)
 oggetto(id, catalogo_id→oggetto, inventario_id→inventario, negozio_id→negozio, nome, descrizione, rarita, valore, icona, acquisti_max_giorno)
 acquisto(id, giocatore_id→giocatore, negozio_id→negozio, data_acquisto, ora_acquisto)
@@ -234,8 +245,10 @@ stesso oggetto può essere comprato più volte senza uscire dalla vetrina.
   Se vuoi che un tipo di nemico compaia in più partite, va trasformata in N:M
   (`partita_nemico`).
 - Idee pronte ma non implementate: classifica tra gilde (`PARTITA` e
-  `STATISTICHE` ci sono già), invito ai gruppi con `codice_invito`, realtime
-  per la lobby (`supabase.channel`).
+  `STATISTICHE` ci sono già) e chat vocale/testuale dell'arena.
+- L'arena condivisa sincronizza posizioni, nemici e uccisioni. La vita di ogni
+  giocatore è calcolata sul suo client: non c'è ancora un server autoritativo
+  che impedisca trucchi sul proprio punteggio.
 
 ## 9. Se qualcosa non funziona
 
@@ -247,6 +260,8 @@ stesso oggetto può essere comprato più volte senza uscire dalla vetrina.
 | Usare un oggetto consumabile dà “Funzione mancante sul database” | il database è stato creato prima della funzione `usa_oggetto` | esegui `db/uso-oggetti.sql` nello SQL Editor (oppure rifai `db/schema.sql`) |
 | Il negozio non mostra “x/y oggi” o l'acquisto parla di `acquisti_max_giorno` | database creato prima dei limiti giornalieri | esegui `db/limiti-giornalieri.sql` nello SQL Editor |
 | “Tabelle mancanti” | schema mai eseguito | esegui `db/schema.sql` e poi `db/seed.sql` |
+| La pagina *Gilda* risponde “Servizio non disponibile” | il database non ha ancora le RPC delle gilde | esegui `db/multigiocatore.sql` nello SQL Editor |
+| In arena di gilda non vedo nessuno | i compagni devono premere *Inizia partita* con la stessa mappa e la casella della gilda attiva | verifica che siano nella stessa gilda e nella stessa mappa |
 | “Email not confirmed” al login | conferma email attiva | Authentication → Providers → Email → disattiva *Confirm email* (solo per le prove) |
 | Il sito sembra usare codice vecchio | il browser tiene un service worker precedente | ricarica due volte, oppure DevTools → Application → Service Workers → *Unregister* |
 

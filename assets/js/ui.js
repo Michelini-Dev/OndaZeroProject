@@ -44,6 +44,7 @@ const VOCI = [
   { key: "home", label: "Home", href: "./index.html", ico: "◎" },
   { key: "gioca", label: "Gioca", href: "./gioca.html", ico: "▶" },
   { key: "missioni", label: "Missioni", href: "./missioni.html", ico: "✦" },
+  { key: "gilda", label: "Gilda", href: "./gilda.html", ico: "🛰" },
   { key: "negozio", label: "Negozio", href: "./negozio.html", ico: "◈" },
   { key: "inventario", label: "Inventario", href: "./inventario.html", ico: "▣" }
 ];

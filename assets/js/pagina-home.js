@@ -76,6 +76,9 @@ if (p) {
         ${p.gruppo ? `<span>codice invito <b>${esc(p.gruppo.codice_invito)}</b></span>
         <span><b>${num(p.gruppo.membri_max)}</b> membri max</span>` : ""}
       </div>
+      <div class="row" style="margin-top:12px">
+        <a class="btn ghost" href="./gilda.html">${p.gruppo ? "Gestisci gilda" : "Crea o entra in una gilda"}</a>
+      </div>
     </div>
     <div class="card">
       <div class="card-top">
