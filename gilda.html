@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Onda Zero · Gilda</title>
+  <meta name="theme-color" content="#070a10">
+  <meta name="description" content="Crea o raggiungi una gilda di Onda Zero: gioca nella stessa arena con i tuoi compagni.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./assets/css/style.css">
+</head>
+<body>
+  <header class="topbar" id="app-topbar"></header>
+
+  <main class="container">
+    <section class="page-head">
+      <div class="eyebrow">Gilda · arena condivisa</div>
+      <h1>Gilda</h1>
+      <p id="gilda-stato">Recupero della gilda…</p>
+    </section>
+
+    <div class="grid" id="gilda-contenuto"></div>
+
+    <div class="section-title"><h2>Membri</h2><span id="membri-hint"></span></div>
+    <div class="grid" id="membri"></div>
+  </main>
+
+  <nav class="bottom-nav" id="app-nav"></nav>
+  <div id="toast"></div>
+  <script type="module" src="./assets/js/pwa.js"></script>
+  <script type="module" src="./assets/js/pagina-gilda.js"></script>
+</body>
+</html>
