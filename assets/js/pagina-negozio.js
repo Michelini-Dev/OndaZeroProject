@@ -1,5 +1,5 @@
 import { db } from "./store.js";
-import { shell, num, barra, esc, badge, toast } from "./ui.js";
+import { shell, num, esc, badge, toast } from "./ui.js";
 
 const p = await shell("negozio");
 
@@ -29,6 +29,38 @@ if (p) {
     fNegozio.appendChild(opt);
   });
 
+  /* Scheda di un singolo oggetto. Il negozio è scritto nel titolo della sezione. */
+  function scheda(o, pieno) {
+    const max = Math.max(1, Number(o.acquisti_max_giorno ?? 1));
+    const rimasti = Math.max(0, max - Number(o.comprati_oggi ?? 0));
+    const esaurito = rimasti === 0;
+    const puoi = p.monete >= o.valore && !pieno && !esaurito;
+    const motivo = esaurito
+      ? "Esaurito per oggi"
+      : pieno
+        ? "Inventario pieno"
+        : p.monete < o.valore
+          ? "Monete insufficienti"
+          : "";
+    return `
+      <div class="card">
+        <div class="card-top">
+          <div><h3>${esc(o.nome)}</h3><p>${esc(o.descrizione || "")}</p></div>
+          <div class="card-icon">${esc(o.icona)}</div>
+        </div>
+        <div class="meta">
+          <span title="Acquisti possibili oggi">📦 <b>${rimasti}</b>/${max} oggi</span>
+          ${badge(o.rarita)}
+        </div>
+        <div class="spread" style="margin-top:14px">
+          <span class="pill gold">🪙 <strong>${num(o.valore)}</strong></span>
+          <button class="btn ${puoi ? "primary" : ""}" data-acquista="${o.id}" ${puoi ? "" : "disabled"}>
+            ${puoi ? "Acquista" : esc(motivo)}
+          </button>
+        </div>
+      </div>`;
+  }
+
   function render() {
     const testo = q.value.trim().toLowerCase();
     const negozio = fNegozio.value;
@@ -40,39 +72,29 @@ if (p) {
 
     const pieno = p.occupati >= p.capacita;
 
-    vetrina.innerHTML = lista.length
-      ? lista.map((o) => {
-          const max = Math.max(1, Number(o.acquisti_max_giorno ?? 1));
-          const rimasti = Math.max(0, max - Number(o.comprati_oggi ?? 0));
-          const esaurito = rimasti === 0;
-          const puoi = p.monete >= o.valore && !pieno && !esaurito;
-          const motivo = esaurito
-            ? "Esaurito per oggi"
-            : pieno
-              ? "Inventario pieno"
-              : p.monete < o.valore
-                ? "Monete insufficienti"
-                : "";
-          return `
-            <div class="card">
-              <div class="card-top">
-                <div><h3>${esc(o.nome)}</h3><p>${esc(o.descrizione || "")}</p></div>
-                <div class="card-icon">${esc(o.icona)}</div>
-              </div>
-              <div class="meta">
-                <span>🏪 <b>${esc(o.negozio?.nome || "—")}</b></span>
-                <span title="Acquisti possibili oggi">📦 <b>${rimasti}</b>/${max} oggi</span>
-                ${badge(o.rarita)}
-              </div>
-              <div class="spread" style="margin-top:14px">
-                <span class="pill gold">🪙 <strong>${num(o.valore)}</strong></span>
-                <button class="btn ${puoi ? "primary" : ""}" data-acquista="${o.id}" ${puoi ? "" : "disabled"}>
-                  ${puoi ? "Acquista" : esc(motivo)}
-                </button>
-              </div>
-            </div>`;
-        }).join("")
-      : `<div class="empty">Nessun oggetto con questi filtri.</div>`;
+    if (!lista.length) {
+      vetrina.innerHTML = `<div class="empty">Nessun oggetto con questi filtri.</div>`;
+      return;
+    }
+
+    /* Una sezione per ogni negozio: gli oggetti restano divisi per punto vendita. */
+    const gruppi = new Map();
+    lista.forEach((o) => {
+      const nome = o.negozio?.nome || "Altri oggetti";
+      if (!gruppi.has(nome)) gruppi.set(nome, { tipo: o.negozio?.tipo || "", oggetti: [] });
+      gruppi.get(nome).oggetti.push(o);
+    });
+
+    vetrina.innerHTML = Array.from(gruppi, ([nome, g]) => `
+      <section class="negozio-gruppo">
+        <div class="section-title">
+          <h2>${esc(nome)}</h2>
+          <span>${g.oggetti.length} ${g.oggetti.length === 1 ? "oggetto" : "oggetti"}${g.tipo ? ` · ${esc(g.tipo)}` : ""}</span>
+        </div>
+        <div class="grid">
+          ${g.oggetti.map((o) => scheda(o, pieno)).join("")}
+        </div>
+      </section>`).join("");
 
     vetrina.querySelectorAll("[data-acquista]").forEach((btn) => {
       btn.addEventListener("click", async () => {

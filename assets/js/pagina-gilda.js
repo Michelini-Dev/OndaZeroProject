@@ -98,15 +98,16 @@ if (p) {
       membriHint.textContent = `${membri.length} su ${gruppo.membri_max}`;
       membriBox.innerHTML = membri.length
         ? membri.map((m) => `
-          <div class="card">
-            <div class="card-top">
-              <div>
-                <h3>${esc(m.username)}</h3>
-                <p>Livello ${num(m.livello)} · ${num(m.uccisioni_totali)} uccisioni</p>
-              </div>
-              <div class="card-icon" style="color:${esc(m.colore || "#38bdf8")}">●</div>
+          <div class="list-row">
+            <div class="card-icon" style="color:${esc(m.colore || "#38bdf8")}">●</div>
+            <div class="grow">
+              <div class="title">${esc(m.username)}</div>
+              <div class="sub">Livello ${num(m.livello)} · ${num(m.uccisioni_totali)} uccisioni</div>
             </div>
-            <div class="meta"><span>Record ondata <b>${num(m.ondata_record)}</b></span></div>
+            <div class="membro-record">
+              <b>${num(m.ondata_record)}</b>
+              <span>record ondata</span>
+            </div>
           </div>`).join("")
         : `<div class="empty">Nessun membro.</div>`;
     } catch (err) {

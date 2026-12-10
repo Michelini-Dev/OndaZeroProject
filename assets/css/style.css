@@ -208,6 +208,16 @@ main.container .pill.gold { color: var(--gold); border-color: rgba(255, 200, 87,
 }
 .section-title h2 { margin: 0; font-size: 17px; letter-spacing: .01em; color: var(--text); }
 .section-title span { color: var(--muted); font-size: 13px; }
+.section-title.center { justify-content: center; text-align: center; }
+
+/* vetrina del negozio: una sezione per negozio */
+.negozio-gruppo + .negozio-gruppo { margin-top: 8px; }
+.negozio-gruppo:first-child > .section-title { margin-top: 0; }
+
+/* riga della lista membri di gilda */
+.membro-record { text-align: right; white-space: nowrap; }
+.membro-record b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.membro-record span { color: var(--muted); font-size: 11px; }
 
 /* ---------- cards / grid ---------- */
 .grid {
