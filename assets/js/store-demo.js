@@ -391,6 +391,21 @@ export async function usaOggetto(oggettoId) {
   return { id: o.id, nome: o.nome };
 }
 
+/* Vende un oggetto dell'inventario: esce dall'inventario e il valore torna in monete. */
+export async function vendiOggetto(oggettoId) {
+  const d = carica();
+  const g = giocatore();
+  const o = d.oggetto.find((x) => x.id === Number(oggettoId));
+  if (!o) throw new Error("Oggetto inesistente.");
+  if (o.inventario_id !== UTENTE) throw new Error("Oggetto non presente in inventario.");
+  const prezzo = Number(o.valore) || 0;
+  o.inventario_id = null;
+  o.negozio_id = null;
+  g.monete += prezzo;
+  salva();
+  return { id: o.id, nome: o.nome, valore: prezzo, monete: g.monete };
+}
+
 /* ---------------- gilde ---------------- */
 
 const CODICI = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

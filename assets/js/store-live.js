@@ -355,6 +355,14 @@ export async function usaOggetto(oggettoId) {
   return data;
 }
 
+/* Vende un oggetto dell'inventario (RPC vendi_oggetto). */
+export async function vendiOggetto(oggettoId) {
+  const c = await sb();
+  const { data, error } = await c.rpc("vendi_oggetto", { p_oggetto: Number(oggettoId) });
+  if (error) throw new Error(traduci(error));
+  return data;
+}
+
 /* Cambia il colore del personaggio (RPC imposta_colore). */
 /* ---------------- gilde ---------------- */
 

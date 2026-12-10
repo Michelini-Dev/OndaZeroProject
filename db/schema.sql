@@ -834,6 +834,49 @@ begin
   return jsonb_build_object('id', r.id, 'nome', r.nome);
 end $$;
 
+-- Vende un oggetto dell'inventario: l'oggetto esce dall'inventario e non
+-- torna in vendita (inventario_id e negozio_id tornano NULL); il suo valore si
+-- aggiunge alle monete del giocatore.
+create or replace function public.vendi_oggetto(p_oggetto bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid    uuid := auth.uid();
+  v_prezzo int;
+  v_nome   text;
+  v_monete int;
+begin
+  if v_uid is null then raise exception 'Non autenticato'; end if;
+
+  select nome, valore
+    into v_nome, v_prezzo
+    from oggetto
+   where id = p_oggetto and inventario_id = v_uid
+   for update;
+
+  if not found then raise exception 'Oggetto non presente in inventario'; end if;
+
+  update oggetto
+     set inventario_id = null,
+         negozio_id    = null
+   where id = p_oggetto;
+
+  update giocatore
+     set monete = monete + coalesce(v_prezzo, 0)
+   where id = v_uid
+  returning monete into v_monete;
+
+  return jsonb_build_object(
+    'id', p_oggetto,
+    'nome', v_nome,
+    'valore', coalesce(v_prezzo, 0),
+    'monete', v_monete
+  );
+end $$;
+
 -- Vetrina del negozio per il giocatore collegato: catalogo in vendita con
 -- quanti acquisti ha già fatto oggi e il limite giornaliero.
 create or replace function public.oggetti_negozio()

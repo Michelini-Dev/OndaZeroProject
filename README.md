@@ -94,7 +94,8 @@ Ogni prodotto ha un limite di acquisti al giorno. Un acquisto crea una copia
 posseduta: il prodotto resta in vetrina e si può ricomprare fino al limite. Il
 conteggio usa gli acquisti del giorno, quindi a mezzanotte riparte da solo.
 In partita i consumabili si usano dalla barra e spariscono quando li usi; arma e armatura
-si scelgono nel pannello di avvio della partita.
+si scelgono nel pannello di avvio della partita. Dall'inventario ogni oggetto si può
+vendere: esce dall'inventario e le monete tornano pari al suo valore.
 
 ### Arena di gilda
 
@@ -146,6 +147,7 @@ Gli script in `db/` aggiornano un database già esistente:
 |---|---|
 | `fix-permessi.sql` | GRANT per i ruoli `anon` e `authenticated` |
 | `uso-oggetti.sql` | RPC `usa_oggetto` |
+| `vendi-oggetti.sql` | RPC `vendi_oggetto` |
 | `limiti-giornalieri.sql` | scorte giornaliere e copie possedute |
 | `colore-giocatore.sql` | colore del personaggio |
 | `multigiocatore.sql` | gilde, partita condivisa, classifica |
