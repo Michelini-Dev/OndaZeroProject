@@ -4,22 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Onda Zero · Accesso</title>
-  <meta name="theme-color" content="#070a10">
+  <meta name="theme-color" content="#150a1b">
   <meta name="description" content="Accesso a Onda Zero: entra con il tuo account o crea un nuovo profilo.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icons/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
   <link rel="stylesheet" href="./assets/css/style.css">
 </head>
-<body>
-  <main class="container" style="max-width:480px">
-    <section class="page-head">
-      <div class="eyebrow" id="eyebrow">Accesso</div>
-      <h1>Onda Zero</h1>
-      <p id="sottotitolo">Preparazione dell'arena…</p>
+<body class="auth">
+  <main class="auth-wrap">
+    <section class="auth-left">
+      <a class="auth-brand" href="./index.html"><span class="auth-mark">◉</span> ONDA ZERO</a>
+      <h1>Rientra nell'arena.</h1>
+      <p class="auth-lead">Ondate senza fine, missioni, monete e gilde. I progressi restano salvati sul tuo account.</p>
+      <ul class="auth-list">
+        <li>Ondate senza tetto, con un massimo di 38 nemici vivi.</li>
+        <li>Missioni, monete e oggetti salvati sul profilo.</li>
+        <li>Gilda: la stessa arena insieme ai tuoi compagni.</li>
+      </ul>
     </section>
 
-    <div class="card">
+    <section class="auth-card">
+      <div class="eyebrow" id="eyebrow">Accesso</div>
+      <h2 class="auth-title">Accedi a Onda Zero</h2>
+      <p class="hint" id="sottotitolo">Preparazione dell'arena…</p>
+
       <form id="form" novalidate>
         <label class="field" id="campo-nickname">
           <span>Nickname</span>
@@ -47,7 +56,10 @@
       </div>
 
       <p class="hint" id="nota" hidden></p>
-    </div>
+
+      <div class="divider"></div>
+      <p class="auth-foot"><a href="./index.html">Torna alla home</a></p>
+    </section>
   </main>
 
   <div id="toast"></div>

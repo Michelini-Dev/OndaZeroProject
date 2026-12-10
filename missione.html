@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Onda Zero · Dettaglio missione</title>
-  <meta name="theme-color" content="#070a10">
+  <meta name="theme-color" content="#3f0e40">
   <meta name="description" content="Dettaglio di una missione: mappa, obiettivo, premi e avanzamento.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icons/icon-192.png">
@@ -14,15 +14,19 @@
 <body>
   <header class="topbar" id="app-topbar"></header>
 
-  <main class="container">
-    <p><a href="./missioni.html">← Tutte le missioni</a></p>
-    <section class="page-head" id="testa">
-      <div class="eyebrow">Dettaglio missione</div>
-      <h1 id="titolo">…</h1>
-      <p id="descrizione"></p>
-      <div class="row" id="azioni" style="margin-top:18px"></div>
-    </section>
+  <div class="hero">
+    <div class="hero-inner">
+      <p style="margin:0 0 14px;font-size:13px"><a href="./missioni.html">← Tutte le missioni</a></p>
+      <section class="page-head" id="testa">
+        <div class="eyebrow">Dettaglio missione</div>
+        <h1 id="titolo">…</h1>
+        <p id="descrizione"></p>
+        <div class="row" id="azioni" style="margin-top:20px"></div>
+      </section>
+    </div>
+  </div>
 
+  <main class="container">
     <div class="grid" id="contenuto"></div>
   </main>
 
