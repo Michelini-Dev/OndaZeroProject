@@ -50,7 +50,7 @@ update oggetto o
    set negozio_id = v.negozio
   from (values
     ('Lama al Plasma', 1), ('Fucile a Impulsi', 1), ('Scudo Cinetico', 1),
-    ('Skin Neon Rider', 2), ('Skin Ghost Protocol', 2),
+    ('Armatura Neon Rider', 2), ('Armatura Ghost Protocol', 2),
     ('Medikit', 3), ('Granata EMP', 3), ('Overclock', 3),
     ('Drone Ricognitore', 3), ('Nucleo Energetico', 3)
   ) as v(nome, negozio)
@@ -66,7 +66,7 @@ update oggetto o
    set acquisti_max_giorno = v.max
   from (values
     ('Lama al Plasma', 1), ('Fucile a Impulsi', 1), ('Scudo Cinetico', 3),
-    ('Skin Neon Rider', 2), ('Skin Ghost Protocol', 1),
+    ('Armatura Neon Rider', 2), ('Armatura Ghost Protocol', 1),
     ('Medikit', 5), ('Granata EMP', 3), ('Overclock', 2),
     ('Drone Ricognitore', 2), ('Nucleo Energetico', 1)
   ) as v(nome, max)

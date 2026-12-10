@@ -804,7 +804,7 @@ end $$;
 
 -- Consuma un oggetto dell'inventario durante la partita.
 -- L'oggetto esce dall'inventario e non torna in vendita (inventario_id e
--- negozio_id tornano NULL): gli oggetti equipaggiabili (armi, skin) non
+-- negozio_id tornano NULL): gli oggetti equipaggiabili (armi, armature) non
 -- passano da qui e restano nell'inventario.
 create or replace function public.usa_oggetto(p_oggetto bigint)
 returns jsonb

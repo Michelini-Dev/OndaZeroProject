@@ -5,7 +5,7 @@
  */
 import { db, live } from "./store.js";
 import { toast, num, durata, esc } from "./ui.js";
-import { effetto } from "./oggetti-uso.js";
+import { effetto, categoria } from "./oggetti-uso.js";
 import { stileMappa, disegnaSfondo } from "./mappe-stile.js";
 
 const canvas = document.getElementById("arena");
@@ -27,6 +27,8 @@ const UI = {
   ovPausa: document.getElementById("ovvio-pausa"),
   ovFine: document.getElementById("ovvio-fine"),
   selMappa: document.getElementById("sel-mappa"),
+  selArma: document.getElementById("sel-arma"),
+  selArmatura: document.getElementById("sel-armatura"),
   startSub: document.getElementById("start-sub"),
   fineTitolo: document.getElementById("fine-titolo"),
   fineSub: document.getElementById("fine-sub"),
@@ -196,7 +198,8 @@ if (!sessione) {
     nemiciAffrontati: new Set(),
     oggetti: [],
     colore: "#38bdf8",
-    oggettiAttivi: new Set(),
+    /* arma e armatura scelte nel pannello di avvio */
+    equipaggiati: [],
     inUso: new Set(),
     netT: 0,
     ondataRemota: 1,
@@ -270,7 +273,7 @@ if (!sessione) {
     S.over = false;
     S.salvato = false;
     S.nemiciAffrontati = new Set();
-    S.oggettiAttivi = new Set();
+    S.equipaggiati = [];
     S.inUso = new Set();
     S.buffs = { danno: 0, dannoMul: 1, cadenzaMul: 1, cadenzaT: 0, velMul: 1, scudo: 0, droneT: 0, slowMul: 1 };
     S.netT = 0;
@@ -441,12 +444,15 @@ if (!sessione) {
       S.oggetti = [];
       toast("Inventario non leggibile: " + (err.message || "errore di rete"), "error");
     }
+    riempiEquipaggiamento();
 
     rete?.esci();
     rete = null;
     const conGilda = Boolean(UI.chkGilda?.checked && profilo?.gruppo);
 
     nuovoStato();
+    applicaEquipaggiamento();
+    aggiornaHUD(true);
     try {
       S.partitaId = conGilda ? await db.avviaPartitaGilda(S.mappaId) : await db.avviaPartita(S.mappaId);
     } catch (err) {
@@ -487,12 +493,13 @@ if (!sessione) {
   }
 
   function composizione(ondata) {
-    const trova = (tipo) => catalogo.find((n) => n.tipo === tipo);
-    const base = trova("base") || catalogo[0];
-    const pool = [base];
-    if (ondata >= 2 && trova("veloce")) pool.push(trova("veloce"));
-    if (ondata >= 3 && trova("tank")) pool.push(trova("tank"));
-    if (ondata >= 4 && trova("bruto")) pool.push(trova("bruto"));
+    /* Ogni creatura del catalogo entra piano piano: più l'ondata sale, più
+       nemici costosi (in punti uccisione) possono comparire. */
+    const soglia = 12 + ondata * 9;
+    const normali = catalogo.filter((n) => n.tipo !== "boss" && Number(n.punti_uccisione) <= soglia);
+    const base = catalogo.find((n) => n.tipo === "base") || catalogo[0];
+    const pool = normali.length ? normali : [base].filter(Boolean);
+    const boss = catalogo.filter((n) => n.tipo === "boss");
 
     /* Nessun tetto: +3 nemici a ogni ondata (per giocatore collegato). */
     const quanti = Math.round((6 + ondata * 3) * fattoreGiocatori(contaGiocatori()));
@@ -500,7 +507,13 @@ if (!sessione) {
     for (let i = 0; i < quanti; i++) {
       lista.push(pool[Math.floor(Math.random() * pool.length)]);
     }
-    if (ondata % 5 === 0 && trova("boss")) lista.push(trova("boss"));
+
+    /* Boss ogni 5 ondate: i più forti arrivano solo nelle ondate alte. */
+    if (ondata % 5 === 0 && boss.length) {
+      const ammessi = boss.filter((n) => Number(n.punti_uccisione) <= soglia * 2);
+      const scelta = ammessi.length ? ammessi : [boss[0]];
+      lista.push(scelta[Math.floor(Math.random() * scelta.length)]);
+    }
     return lista.filter(Boolean);
   }
 
@@ -646,6 +659,7 @@ if (!sessione) {
     }
     if (UI.buffs) {
       const attivi = [];
+      for (const e of S.equipaggiati || []) attivi.push(`${e.icona || "🎒"} ${esc(e.nome)}`);
       if (S.buffs.scudo > 0) attivi.push(`🛡️ ${Math.round(S.buffs.scudo)}`);
       if (S.buffs.cadenzaT > 0) attivi.push(`⚡ ${Math.ceil(S.buffs.cadenzaT)}s`);
       if (S.buffs.droneT > 0) attivi.push(`🛰️ ${Math.ceil(S.buffs.droneT)}s`);
@@ -661,10 +675,54 @@ if (!sessione) {
     S.player.fireRate / (S.buffs.cadenzaMul * (S.buffs.cadenzaT > 0 ? 2 : 1));
   const dannoAttuale = () => (S.player.damage + S.buffs.danno) * S.buffs.dannoMul;
 
-  /** Copie dello stesso oggetto raggruppate: { chiave, nome, icona, ids[], oggetto }. */
+  /* Un solo elemento per tipo di oggetto: le copie sono identiche. */
+  function oggettiUnici(lista) {
+    const mappa = new Map();
+    for (const o of lista) {
+      const chiave = o.catalogo_id ?? o.id;
+      if (!mappa.has(chiave)) mappa.set(chiave, o);
+    }
+    return [...mappa.values()];
+  }
+
+  /* Riempe i menù "Arma" e "Armatura" del pannello di avvio. */
+  function riempiEquipaggiamento() {
+    const opzioni = (lista) =>
+      `<option value="">Nessuno</option>` +
+      lista
+        .map((o) => `<option value="${o.id}">${esc(o.icona ? o.icona + " " : "")}${esc(o.nome)}</option>`)
+        .join("");
+
+    const armi = oggettiUnici(S.oggetti.filter((o) => categoria(o) === "arma"));
+    const armature = oggettiUnici(S.oggetti.filter((o) => categoria(o) === "armatura"));
+
+    for (const [sel, lista] of [[UI.selArma, armi], [UI.selArmatura, armature]]) {
+      if (!sel) continue;
+      const scelta = sel.value;
+      sel.innerHTML = opzioni(lista);
+      if ([...sel.options].some((op) => op.value === scelta)) sel.value = scelta;
+      sel.disabled = !lista.length;
+    }
+  }
+
+  /* Applica arma e armatura scelte nel pannello: valgono per tutta la partita. */
+  function applicaEquipaggiamento() {
+    for (const sel of [UI.selArma, UI.selArmatura]) {
+      const id = Number(sel?.value);
+      if (!id) continue;
+      const o = S.oggetti.find((x) => Number(x.id) === id);
+      if (!o) continue;
+      applicaEffetto(o, effetto(o));
+      S.equipaggiati.push({ nome: o.nome, icona: o.icona });
+    }
+  }
+
+  /** Consumabili raggruppati: { chiave, nome, icona, ids[], oggetto }. */
   function gruppiOggetti() {
     const mappa = new Map();
     for (const o of S.oggetti) {
+      /* armi e armature non stanno nella barra: si scelgono prima della partita */
+      if (categoria(o) !== "consumabile") continue;
       const chiave = o.catalogo_id ?? o.id;
       let g = mappa.get(chiave);
       if (!g) {
@@ -682,16 +740,15 @@ if (!sessione) {
     UI.oggettiLista.innerHTML = gruppi.length
       ? gruppi.map((g, i) => {
           const eff = effetto(g.oggetto);
-          const attivo = !eff.consumabile && S.oggettiAttivi.has(g.chiave);
           const qta = g.ids.length > 1 ? `<span class="qta">×${g.ids.length}</span>` : "";
-          return `<button class="slot" data-oggetto="${g.ids[0]}" ${attivo ? "disabled" : ""} title="${esc(eff.usa)}">
+          return `<button class="slot" data-oggetto="${g.ids[0]}" title="${esc(eff.usa)}">
             <span class="k">${i + 1}</span>
             <span class="ico">${esc(g.icona || "🎁")}${qta}</span>
             <span class="nome">${esc(g.nome)}</span>
-            <span class="stato">${attivo ? "attivo" : eff.consumabile ? "usa" : "equipaggia"}</span>
+            <span class="stato">usa</span>
           </button>`;
         }).join("")
-      : `<span class="hint">Inventario vuoto: compra oggetti nel negozio.</span>`;
+      : `<span class="hint">Nessun consumabile. Arma e armatura si scelgono nel pannello di avvio.</span>`;
   }
 
   function assegnaUccisione(e, tiratore = null) {
@@ -769,9 +826,8 @@ if (!sessione) {
     if (!o || S.inUso.has(Number(id))) return;
 
     const eff = effetto(o);
-    const chiave = o.catalogo_id ?? o.id;
-    if (!eff.consumabile && S.oggettiAttivi.has(chiave)) {
-      toast(`${o.nome}: già equipaggiato`, "");
+    if (!eff.consumabile) {
+      toast(`${o.nome}: si equipaggia prima della partita`, "");
       return;
     }
     if (eff.tipo === "cura" && S.player.hp >= S.player.maxHp) {
@@ -781,12 +837,9 @@ if (!sessione) {
 
     S.inUso.add(Number(id));
     try {
-      if (eff.consumabile) {
-        await db.usaOggetto(o.id);
-        S.oggetti = S.oggetti.filter((x) => Number(x.id) !== Number(id));
-      } else {
-        S.oggettiAttivi.add(chiave);
-      }
+      /* il consumabile esce dall'inventario: non torna più, nemmeno in negozio */
+      await db.usaOggetto(o.id);
+      S.oggetti = S.oggetti.filter((x) => Number(x.id) !== Number(id));
       applicaEffetto(o, eff);
       toast(`${o.icona || "🎁"} ${o.nome} · ${eff.usa}`, "ok");
     } catch (err) {
@@ -1321,6 +1374,14 @@ if (!sessione) {
     aggiornaTagMappa();
     draw();
   });
+
+  /* inventario: serve per scegliere arma e armatura nel pannello di avvio */
+  try {
+    S.oggetti = (await db.inventarioOggetti()) || [];
+  } catch (err) {
+    console.warn("[arena] inventario non leggibile:", err.message || err);
+  }
+  riempiEquipaggiamento();
 
   nuovoStato();
   draw();

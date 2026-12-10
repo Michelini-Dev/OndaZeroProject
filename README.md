@@ -18,9 +18,9 @@ di giocare nella stessa arena con i compagni.
   giocatori collegati la partita diventa più dura.
 - **Quattro mappe** con un aspetto diverso: cortile, corridoi industriali,
   tetti sospesi e sala del reattore.
-- **Sei missioni** con obiettivo in uccisioni, premio in monete, esperienza e
+- **Trenta missioni** con obiettivo in uccisioni, premio in monete, esperienza e
   oggetti.
-- **Negozio con scorte giornaliere**: armi, skin e consumabili con un limite di
+- **Negozio con scorte giornaliere**: armi, armature e consumabili con un limite di
   acquisti al giorno.
 - **Inventario e oggetti in partita**: si usano con i tasti `1`–`9`.
 - **Gilde e arena condivisa**: più membri nella stessa partita, con proiettili
@@ -93,8 +93,8 @@ monete, esperienza e oggetti.
 Ogni prodotto ha un limite di acquisti al giorno. Un acquisto crea una copia
 posseduta: il prodotto resta in vetrina e si può ricomprare fino al limite. Il
 conteggio usa gli acquisti del giorno, quindi a mezzanotte riparte da solo.
-Nell'inventario i consumabili si usano in partita e spariscono; armi e skin
-restano equipaggiate.
+In partita i consumabili si usano dalla barra e spariscono quando li usi; arma e armatura
+si scelgono nel pannello di avvio della partita.
 
 ### Arena di gilda
 

@@ -42,7 +42,7 @@
     </div>
 
     <div class="oggetti" id="oggetti-barra" hidden>
-      <div class="oggetti-cap">Oggetti in inventario · tasti <kbd>1</kbd>–<kbd>9</kbd> o tocca</div>
+      <div class="oggetti-cap">Consumabili · tasti <kbd>1</kbd>–<kbd>9</kbd> o tocca</div>
       <div class="oggetti-lista" id="oggetti-lista"></div>
     </div>
 
@@ -57,6 +57,16 @@
           <select id="sel-mappa"></select>
         </label>
         <p class="hint map-info" id="map-info"></p>
+        <div class="equip">
+          <label class="field">
+            <span>Arma</span>
+            <select id="sel-arma"></select>
+          </label>
+          <label class="field">
+            <span>Armatura</span>
+            <select id="sel-armatura"></select>
+          </label>
+        </div>
         <label class="gilda-box" id="gilda-box" hidden>
           <input type="checkbox" id="chk-gilda">
           <span>
@@ -66,8 +76,8 @@
         </label>
         <p class="hint" style="margin-bottom:14px">
           <kbd>WASD</kbd> / <kbd>frecce</kbd> per muoverti · il colpo parte da solo verso il nemico più vicino ·
-          su telefono trascina il dito. Gli oggetti dell'inventario si usano con i tasti
-          <kbd>1</kbd>–<kbd>9</kbd> o toccandoli nella barra in basso.
+          su telefono trascina il dito. Arma e armatura valgono per tutta la partita;
+          i consumabili si usano con i tasti <kbd>1</kbd>–<kbd>9</kbd> o toccandoli nella barra in basso.
         </p>
         <button class="btn primary block" id="btn-inizia">▶ Inizia partita</button>
         <a class="btn ghost block" href="./index.html" style="margin-top:10px">Torna alla home</a>

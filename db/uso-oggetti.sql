@@ -7,7 +7,7 @@
 -- Cosa fa: consuma un oggetto dell'inventario del giocatore collegato.
 -- L'oggetto esce dall'inventario e non torna in vendita (inventario_id e
 -- negozio_id tornano NULL), quindi non è più riutilizzabile né riacquistabile.
--- Armi e skin non passano da qui: restano nell'inventario e valgono solo per
+-- Armi e armature non passano da qui: restano nell'inventario e valgono solo per
 -- la partita in corso.
 --
 -- Uso: Supabase Dashboard → SQL Editor → incolla tutto → Run.

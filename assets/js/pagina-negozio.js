@@ -1,6 +1,11 @@
 import { db } from "./store.js";
 import { shell, num, esc, badge, toast } from "./ui.js";
 
+/* Il tipo nel database resta quello dell'enum (armi, skin, consumabili, misto):
+   qui si sceglie come si legge in pagina. */
+const TIPI = { armi: "armi", skin: "armature", consumabili: "consumabili", misto: "misto" };
+const nomeTipo = (tipo) => TIPI[tipo] || tipo || "";
+
 const p = await shell("negozio");
 
 if (p) {
@@ -89,7 +94,7 @@ if (p) {
       <section class="negozio-gruppo">
         <div class="section-title">
           <h2>${esc(nome)}</h2>
-          <span>${g.oggetti.length} ${g.oggetti.length === 1 ? "oggetto" : "oggetti"}${g.tipo ? ` · ${esc(g.tipo)}` : ""}</span>
+          <span>${g.oggetti.length} ${g.oggetti.length === 1 ? "oggetto" : "oggetti"}${g.tipo ? ` · ${esc(nomeTipo(g.tipo))}` : ""}</span>
         </div>
         <div class="grid">
           ${g.oggetti.map((o) => scheda(o, pieno)).join("")}
