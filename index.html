@@ -14,32 +14,50 @@
 <body>
   <header class="topbar" id="app-topbar"></header>
 
-  <div class="hero hero-center">
-    <div class="hero-inner">
-      <section class="page-head">
-        <div class="eyebrow">Arena survival · PWA</div>
-        <h1>Ciao, <span id="hero-nome">caricamento…</span></h1>
-        <p id="hero-sub">Recupero del profilo…</p>
-        <div class="row" style="margin-top:20px">
+  <main class="page">
+    <section class="page-head">
+      <div>
+        <p class="eyebrow" id="hero-eyebrow">Arena survival</p>
+        <h1>Bentornato, <span id="hero-nome">…</span></h1>
+        <p class="lead" id="hero-sub">Recupero del profilo…</p>
+        <div class="row" style="margin-top:18px">
           <a class="btn primary" href="./gioca.html">▶ Gioca un'ondata</a>
           <a class="btn" href="./missioni.html">✦ Missioni</a>
           <a class="btn ghost" href="./negozio.html">◈ Negozio</a>
         </div>
-      </section>
+      </div>
+    </section>
+
+    <div class="stats" id="kpis"></div>
+
+    <div class="layout" style="margin-top:26px">
+      <div>
+        <div class="section-title"><h2>Missioni da fare</h2><span id="missioni-hint"></span></div>
+        <div class="rows" id="missioni-attive"></div>
+
+        <div class="section-title"><h2>Dal negozio</h2><span>oggetti in vetrina</span></div>
+        <div class="rows" id="vetrina"></div>
+
+        <div class="section-title"><h2>Profilo e gilda</h2></div>
+        <div class="grid" id="profilo"></div>
+      </div>
+
+      <aside>
+        <div class="card">
+          <h3 class="aside-title">Il tuo stato</h3>
+          <div class="aside-list" id="stato" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3 class="aside-title">Prossimo passo</h3>
+          <div class="aside-list" style="margin-top:10px">
+            <div>Completa una missione per monete e oggetti.</div>
+            <div>Le ondate aumentano i punti uccisione.</div>
+            <div>Arma e armatura si scelgono prima della partita.</div>
+          </div>
+          <a class="btn primary block" href="./gioca.html" style="margin-top:14px">Entra nell'arena</a>
+        </div>
+      </aside>
     </div>
-  </div>
-
-  <main class="container">
-    <div class="kpis" id="kpis"></div>
-
-    <div class="section-title center"><h2>Missioni attive</h2><span id="missioni-hint"></span></div>
-    <div class="grid" id="missioni-attive"></div>
-
-    <div class="section-title center"><h2>Dal negozio</h2><span>oggetti in vendita</span></div>
-    <div class="grid" id="vetrina"></div>
-
-    <div class="section-title center"><h2>Profilo e gilda</h2></div>
-    <div class="grid" id="profilo"></div>
   </main>
 
   <nav class="bottom-nav" id="app-nav"></nav>

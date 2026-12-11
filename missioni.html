@@ -14,29 +14,48 @@
 <body>
   <header class="topbar" id="app-topbar"></header>
 
-  <div class="hero hero-center">
-    <div class="hero-inner">
-      <section class="page-head">
-        <div class="eyebrow">Elenco · ricerca</div>
+  <main class="page">
+    <section class="page-head">
+      <div>
         <h1>Missioni</h1>
-        <p>Ogni missione ha una mappa, un obiettivo in uccisioni e un premio. Cerca per titolo o filtra per mappa e stato.</p>
-      </section>
-    </div>
-  </div>
+        <p class="lead">Ogni missione ha una mappa, un obiettivo in uccisioni e un premio. Cerca per titolo o filtra per mappa e stato.</p>
+      </div>
+      <div class="head-side">
+        <span class="pill" id="conteggio">Caricamento…</span>
+      </div>
+    </section>
 
-  <main class="container">
-    <div class="searchbar">
-      <input id="q" type="search" placeholder="Cerca una missione…" autocomplete="off" aria-label="Cerca missione">
-      <select id="f-mappa" aria-label="Filtra per mappa"><option value="">Tutte le mappe</option></select>
-      <select id="f-stato" aria-label="Filtra per stato">
-        <option value="">Tutti gli stati</option>
-        <option value="aperte">Da completare</option>
-        <option value="chiuse">Completate</option>
-      </select>
-    </div>
+    <div class="layout" style="margin-top:22px">
+      <div>
+        <div class="toolbar">
+          <input id="q" type="search" placeholder="Cerca una missione…" autocomplete="off" aria-label="Cerca missione">
+          <select id="f-mappa" aria-label="Filtra per mappa"><option value="">Tutte le mappe</option></select>
+          <select id="f-stato" aria-label="Filtra per stato">
+            <option value="">Tutti gli stati</option>
+            <option value="aperte">Da completare</option>
+            <option value="chiuse">Completate</option>
+          </select>
+        </div>
 
-    <p class="hint" id="conteggio">Caricamento…</p>
-    <div class="grid" id="risultati"></div>
+        <div class="rows" id="risultati"></div>
+      </div>
+
+      <aside>
+        <div class="card">
+          <h3 class="aside-title">Bacheca missioni</h3>
+          <div class="aside-list" style="margin-top:10px">
+            <div>Completa una missione per monete ed esperienza.</div>
+            <div>Il primo completamento dà anche gli oggetti in palio.</div>
+            <div>L'avanzamento conta le uccisioni in una sola partita.</div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="aside-title">Pronto a giocare?</h3>
+          <p class="hint" style="margin:0 0 12px">Scegli arma e armatura, poi entra nell'arena.</p>
+          <a class="btn primary block" href="./gioca.html">▶ Vai in arena</a>
+        </div>
+      </aside>
+    </div>
   </main>
 
   <nav class="bottom-nav" id="app-nav"></nav>

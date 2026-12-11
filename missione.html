@@ -14,20 +14,28 @@
 <body>
   <header class="topbar" id="app-topbar"></header>
 
-  <div class="hero hero-center">
-    <div class="hero-inner">
-      <p style="margin:0 0 14px;font-size:13px"><a href="./missioni.html">← Tutte le missioni</a></p>
-      <section class="page-head" id="testa">
-        <div class="eyebrow">Dettaglio missione</div>
-        <h1 id="titolo">…</h1>
-        <p id="descrizione"></p>
-        <div class="row" id="azioni" style="margin-top:20px"></div>
-      </section>
-    </div>
-  </div>
+  <main class="page">
+    <p class="crumb"><a href="./missioni.html">Missioni</a> / <span id="briciola">…</span></p>
 
-  <main class="container">
-    <div class="grid" id="contenuto"></div>
+    <div class="layout">
+      <div>
+        <section class="page-head" style="display:block">
+          <p class="eyebrow" id="occhiello">Dettaglio missione</p>
+          <h1 id="titolo">…</h1>
+          <p class="lead" id="descrizione"></p>
+        </section>
+
+        <div id="contenuto" style="margin-top:20px"></div>
+      </div>
+
+      <aside>
+        <div class="card">
+          <h3 class="aside-title">Premio del contratto</h3>
+          <div id="payout" style="margin-top:10px"></div>
+          <div class="stack" id="azioni" style="margin-top:14px"></div>
+        </div>
+      </aside>
+    </div>
   </main>
 
   <nav class="bottom-nav" id="app-nav"></nav>

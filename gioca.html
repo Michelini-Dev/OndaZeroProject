@@ -48,37 +48,46 @@
 
     <!-- start -->
     <div class="overlay" id="ovvio-start">
-      <div class="panel">
+      <div class="panel wide">
         <div class="eyebrow">Arena survival</div>
-        <h2>Onda Zero</h2>
+        <h2>Scegli la partita</h2>
         <p id="start-sub">Scegli la mappa e sopravvivi il più possibile.</p>
-        <label class="field">
-          <span>Mappa</span>
-          <select id="sel-mappa"></select>
-        </label>
-        <p class="hint map-info" id="map-info"></p>
-        <div class="equip">
-          <label class="field">
-            <span>Arma</span>
-            <select id="sel-arma"></select>
-          </label>
-          <label class="field">
-            <span>Armatura</span>
-            <select id="sel-armatura"></select>
-          </label>
+
+        <div class="start-grid">
+          <div class="start-main">
+            <label class="field">
+              <span>Mappa</span>
+              <select id="sel-mappa"></select>
+            </label>
+            <p class="hint map-info" id="map-info"></p>
+            <label class="gilda-box" id="gilda-box" hidden>
+              <input type="checkbox" id="chk-gilda">
+              <span>
+                <b>Gioca con la gilda</b>
+                <small id="gilda-sub">Entra nella stessa arena dei tuoi compagni.</small>
+              </span>
+            </label>
+            <p class="hint" style="margin-bottom:0">
+              <kbd>WASD</kbd> / <kbd>frecce</kbd> per muoverti · il colpo parte da solo verso il nemico più vicino ·
+              su telefono trascina il dito. I consumabili si usano con i tasti <kbd>1</kbd>–<kbd>9</kbd>
+              o toccandoli nella barra in basso.
+            </p>
+          </div>
+
+          <aside class="start-side">
+            <h3>Il tuo equipaggiamento</h3>
+            <label class="field">
+              <span>Arma</span>
+              <select id="sel-arma"></select>
+            </label>
+            <label class="field">
+              <span>Armatura</span>
+              <select id="sel-armatura"></select>
+            </label>
+            <p class="hint">Arma e armatura valgono per tutta la partita e non occupano slot dell'inventario.</p>
+          </aside>
         </div>
-        <label class="gilda-box" id="gilda-box" hidden>
-          <input type="checkbox" id="chk-gilda">
-          <span>
-            <b>Gioca con la gilda</b>
-            <small id="gilda-sub">Entra nella stessa arena dei tuoi compagni.</small>
-          </span>
-        </label>
-        <p class="hint" style="margin-bottom:14px">
-          <kbd>WASD</kbd> / <kbd>frecce</kbd> per muoverti · il colpo parte da solo verso il nemico più vicino ·
-          su telefono trascina il dito. Arma e armatura valgono per tutta la partita;
-          i consumabili si usano con i tasti <kbd>1</kbd>–<kbd>9</kbd> o toccandoli nella barra in basso.
-        </p>
+
         <button class="btn primary block" id="btn-inizia">▶ Inizia partita</button>
         <a class="btn ghost block" href="./index.html" style="margin-top:10px">Torna alla home</a>
       </div>

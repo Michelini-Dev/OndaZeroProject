@@ -1,5 +1,5 @@
 import { db } from "./store.js";
-import { shell, num, esc, toast } from "./ui.js";
+import { shell, num, esc, data, toast } from "./ui.js";
 
 /*
  * Se la pagina non si avvia entro 15 s (script mancante, rete lenta, sessione
@@ -38,14 +38,25 @@ if (p) {
         <div class="card-top">
           <div>
             <h3>${esc(gruppo.nome)}</h3>
-            <p>Codice invito <b class="codice">${esc(gruppo.codice_invito)}</b></p>
+            <p>Condividi il codice invito con i compagni.</p>
           </div>
           <div class="card-icon">🛰️</div>
         </div>
-        <div class="meta">
-          <span><b>${num(gruppo.membri_max)}</b> membri max</span>
+        <div class="gilda-info">
+          <div class="stat">
+            <div class="k">Codice invito</div>
+            <div class="v codice">${esc(gruppo.codice_invito)}</div>
+          </div>
+          <div class="stat">
+            <div class="k">Membri</div>
+            <div class="v">${num(gruppo.membri_max)} max</div>
+          </div>
+          <div class="stat">
+            <div class="k">Creata il</div>
+            <div class="v">${data(gruppo.data_creazione)}</div>
+          </div>
         </div>
-        <div class="row" style="margin-top:14px">
+        <div class="row" style="margin-top:16px">
           <button class="btn ghost" id="btn-copia">Copia codice</button>
           <a class="btn primary" href="./gioca.html">▶ Arena di gilda</a>
         </div>
@@ -200,6 +211,8 @@ if (p) {
     stato.innerHTML = gruppo
       ? `Sei nella gilda <b>${esc(gruppo.nome)}</b>. In arena vedi e colpisci gli stessi nemici dei tuoi compagni.`
       : "Non sei in una gilda. Creane una o entra con un codice invito.";
+    const badge = document.getElementById("gilda-badge");
+    if (badge) badge.hidden = !gruppo;
     contenuto.innerHTML = gruppo ? membriHTML() : senzaHTML();
     collegaGilda();
     caricaMembri();

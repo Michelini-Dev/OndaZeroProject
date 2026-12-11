@@ -14,23 +14,42 @@
 <body>
   <header class="topbar" id="app-topbar"></header>
 
-  <div class="hero hero-center">
-    <div class="hero-inner">
-      <section class="page-head">
-        <div class="eyebrow">Negozio · acquisti</div>
-        <h1>Negozio</h1>
-        <p id="saldo">…</p>
-      </section>
-    </div>
-  </div>
+  <main class="page">
+    <section class="page-head">
+      <div>
+        <h1>I negozi</h1>
+        <p class="lead" id="saldo">…</p>
+      </div>
+      <div class="head-side">
+        <span class="pill gold">🪙 <strong id="saldo-num">0</strong></span>
+      </div>
+    </section>
 
-  <main class="container">
-    <div class="searchbar">
-      <input id="q" type="search" placeholder="Cerca un oggetto…" autocomplete="off" aria-label="Cerca oggetto">
-      <select id="f-negozio" aria-label="Filtra per negozio"><option value="">Tutti i negozi</option></select>
-    </div>
+    <div class="layout" style="margin-top:22px">
+      <div>
+        <div class="toolbar">
+          <input id="q" type="search" placeholder="Cerca un oggetto…" autocomplete="off" aria-label="Cerca oggetto">
+        </div>
+        <div class="tabs" id="tabs-negozi" role="tablist" aria-label="Punti vendita"></div>
+        <div id="vetrina" style="margin-top:18px"></div>
+      </div>
 
-    <div id="vetrina"></div>
+      <aside>
+        <div class="card">
+          <h3 class="aside-title">Come funziona</h3>
+          <div class="aside-list" style="margin-top:10px">
+            <div>Ogni punto vendita ha il suo assortimento.</div>
+            <div>Alcuni oggetti hanno un limite di acquisti al giorno.</div>
+            <div>Le monete si guadagnano nelle arene e con le missioni.</div>
+            <div>Se l'inventario è pieno non puoi comprare.</div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="aside-title">Punti vendita</h3>
+          <div class="aside-list" id="aside-negozi" style="margin-top:10px"></div>
+        </div>
+      </aside>
+    </div>
   </main>
 
   <nav class="bottom-nav" id="app-nav"></nav>

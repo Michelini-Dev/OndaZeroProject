@@ -14,19 +14,59 @@
 <body>
   <header class="topbar" id="app-topbar"></header>
 
-  <div class="hero hero-center">
-    <div class="hero-inner">
-      <section class="page-head">
-        <div class="eyebrow">Inventario</div>
-        <h1>I tuoi oggetti</h1>
-        <p id="sommario">…</p>
-        <div id="occupazione" style="max-width:420px;margin:16px auto 0"></div>
-      </section>
-    </div>
-  </div>
+  <main class="page">
+    <section class="page-head">
+      <div>
+        <h1>Inventario</h1>
+        <p class="lead" id="sommario">…</p>
+      </div>
+      <div class="head-side">
+        <span class="pill gold">🪙 <strong id="saldo-inv">0</strong></span>
+        <div id="occupazione" style="width:220px"></div>
+      </div>
+    </section>
 
-  <main class="container">
-    <div class="list" id="lista"></div>
+    <div class="layout" style="margin-top:22px">
+      <div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Oggetto</th>
+                <th>Tipo</th>
+                <th>Dettagli</th>
+                <th class="num">Valore</th>
+                <th class="act">Azione</th>
+              </tr>
+            </thead>
+            <tbody id="lista"></tbody>
+          </table>
+        </div>
+        <p class="hint" style="margin-top:12px">
+          La vendita restituisce il costo pieno dell'oggetto e libera uno slot.
+          Se hai più copie, il pulsante vende una copia per volta.
+        </p>
+      </div>
+
+      <aside>
+        <div class="card">
+          <h3 class="aside-title">Spazio</h3>
+          <div class="aside-list" style="margin-top:10px">
+            <div>Slot occupati <b id="aside-slot">0 / 0</b></div>
+            <div>Valore degli oggetti <b id="aside-valore">0</b> monete</div>
+            <div>Monete disponibili <b id="aside-monete">0</b></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="aside-title">Buono a sapersi</h3>
+          <div class="aside-list" style="margin-top:10px">
+            <div>Gli oggetti equipaggiabili si scelgono prima della partita.</div>
+            <div>I consumabili si usano in arena e poi spariscono.</div>
+            <div>Un oggetto venduto non torna nel negozio.</div>
+          </div>
+        </div>
+      </aside>
+    </div>
   </main>
 
   <nav class="bottom-nav" id="app-nav"></nav>

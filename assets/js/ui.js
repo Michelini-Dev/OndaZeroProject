@@ -42,24 +42,24 @@ export function toast(msg, tipo = "") {
 
 const VOCI = [
   { key: "home", label: "Home", href: "./index.html", ico: "◎" },
-  { key: "gioca", label: "Gioca", href: "./gioca.html", ico: "▶" },
   { key: "missioni", label: "Missioni", href: "./missioni.html", ico: "✦" },
-  { key: "gilda", label: "Gilda", href: "./gilda.html", ico: "🛰" },
   { key: "negozio", label: "Negozio", href: "./negozio.html", ico: "◈" },
-  { key: "inventario", label: "Inventario", href: "./inventario.html", ico: "▣" }
+  { key: "inventario", label: "Inventario", href: "./inventario.html", ico: "▣" },
+  { key: "gilda", label: "Gilda", href: "./gilda.html", ico: "🛰" },
+  { key: "gioca", label: "Gioca", href: "./gioca.html", ico: "▶" }
 ];
 
 function topbarHTML(active, p) {
   const nav = VOCI.map(
-    (v) => `<a href="${v.href}" class="${v.key === active ? "active" : ""}">${v.label}</a>`
+    (v) => `<a href="${v.href}" class="${v.key === active ? "active" : ""}">${v.ico ? `<span class="ico">${v.ico}</span>` : ""}${v.label}</a>`
   ).join("");
+  const iniziale = String(p.username || "?").trim().charAt(0) || "?";
   return `
     <a class="brand" href="./index.html"><span class="dot"></span>ONDA ZERO</a>
     <nav class="nav">${nav}</nav>
-    <span class="spacer"></span>
     <span class="pill gold">🪙 <strong>${num(p.monete)}</strong></span>
     <span class="pill">LV <strong>${p.livello}</strong></span>
-    <span class="pill">👤 <strong>${esc(p.username)}</strong></span>
+    <span class="user-chip"><span class="av">${esc(iniziale)}</span>${esc(p.username)}</span>
     <button class="btn ghost" id="btn-installa" style="display:none">Installa</button>
   `;
 }

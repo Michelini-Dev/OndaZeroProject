@@ -8,23 +8,29 @@ const p = await shell("home");
 if (p) {
   const st = p.statistiche || {};
   const xp = p.esperienza % 1000;
+  const livello = Number(p.livello) || 1;
   const coloreAttuale = String(p.colore || "#38bdf8").toLowerCase();
 
   document.getElementById("hero-nome").textContent = p.username;
+  document.getElementById("hero-eyebrow").textContent =
+    `Record ondata · ${num(st.ondata_record)} · livello ${num(livello)}`;
   document.getElementById("hero-sub").innerHTML =
-    `Livello <b>${num(p.livello)}</b> · ${num(p.monete)} monete · ` +
+    `${num(p.monete)} monete · ${num(p.occupati)}/${num(p.capacita)} slot usati · ` +
     (p.gruppo ? `gilda <b>${esc(p.gruppo.nome)}</b>` : "nessuna gilda");
 
+  /* riga di statistiche sotto il titolo */
   document.getElementById("kpis").innerHTML = `
-    <div class="kpi"><div class="label">Partite giocate</div><div class="value">${num(st.partite_giocate)}</div></div>
-    <div class="kpi"><div class="label">Uccisioni totali</div><div class="value">${num(st.uccisioni_totali)}</div></div>
-    <div class="kpi"><div class="label">Record ondata</div><div class="value">${num(st.ondata_record)}</div></div>
-    <div class="kpi"><div class="label">Punti totali</div><div class="value">${num(st.punti_totali)}</div></div>
-    <div class="kpi">
-      <div class="label">Esperienza</div>
-      <div class="value">${num(p.esperienza)} <small>xp</small></div>
-      ${barra(xp, 1000, `Livello ${p.livello} → ${Number(p.livello) + 1}`)}
-    </div>`;
+    <div class="stat"><div class="k">Partite giocate</div><div class="v">${num(st.partite_giocate)}</div></div>
+    <div class="stat"><div class="k">Uccisioni totali</div><div class="v">${num(st.uccisioni_totali)}</div></div>
+    <div class="stat"><div class="k">Record ondata</div><div class="v">${num(st.ondata_record)}</div></div>
+    <div class="stat"><div class="k">Punti totali</div><div class="v">${num(st.punti_totali)}</div></div>
+    <div class="stat"><div class="k">Esperienza</div><div class="v">${num(p.esperienza)} <small>xp</small></div></div>`;
+
+  document.getElementById("stato").innerHTML = `
+    <div>Livello <b>${num(livello)}</b> · esperienza <b>${num(xp)}</b>/1000</div>
+    <div>Monete <b>${num(p.monete)}</b></div>
+    <div>Inventario <b>${num(p.occupati)} / ${num(p.capacita)}</b></div>
+    <div style="padding-bottom:0">${barra(xp, 1000, `Verso il livello ${livello + 1}`)}</div>`;
 
   /* Missioni attive */
   try {
@@ -34,35 +40,40 @@ if (p) {
       `${aperte.length} da completare su ${tutte.length}`;
     document.getElementById("missioni-attive").innerHTML = aperte.length
       ? aperte.map((m) => `
-        <a class="card link" href="./missione.html?id=${m.id}">
-          <div class="card-top">
-            <div><h3>${esc(m.titolo)}</h3><p>${esc(m.descrizione)}</p></div>
-            <div class="card-icon">✦</div>
+        <a class="row-item" href="./missione.html?id=${m.id}">
+          <div class="grow">
+            <div class="nm">${esc(m.titolo)}</div>
+            <div class="mt">${esc(m.mappa?.nome || "—")} · ${num(m.progresso || 0)}/${num(m.quantita_obiettivo)} uccisioni</div>
           </div>
-          <div class="meta">
-            <span>🗺️ <b>${esc(m.mappa?.nome || "—")}</b></span>
-            <span>🎯 <b>${num(m.quantita_obiettivo)}</b> uccisioni</span>
-            <span>🪙 <b>${num(m.premio_monete)}</b></span>
+          <div class="end">
+            <span class="price">🪙 ${num(m.premio_monete)}</span>
+            <span class="chev">›</span>
           </div>
         </a>`).join("")
-      : `<div class="empty">Nessuna missione da completare: hai chiuso tutte. <a href="./gioca.html">Vai in arena</a>.</div>`;
+      : `<div class="row-item"><div class="grow"><div class="mt">Nessuna missione da completare: hai chiuso tutte. <a href="./gioca.html">Vai in arena</a>.</div></div></div>`;
   } catch (err) {
-    document.getElementById("missioni-attive").innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+    document.getElementById("missioni-attive").innerHTML =
+      `<div class="row-item"><div class="grow"><div class="mt">${esc(err.message)}</div></div></div>`;
   }
 
   /* Vetrina negozio */
   try {
     const oggetti = await db.oggettiNegozio();
     document.getElementById("vetrina").innerHTML = oggetti.slice(0, 3).map((o) => `
-      <a class="card link" href="./negozio.html">
-        <div class="card-top">
-          <div><h3>${esc(o.nome)}</h3><p>${esc(o.negozio?.nome || "")}</p></div>
-          <div class="card-icon">${esc(o.icona)}</div>
+      <a class="row-item" href="./negozio.html">
+        <div class="grow">
+          <div class="nm">${esc(o.nome)}</div>
+          <div class="mt">${esc(o.negozio?.nome || "")} · ${esc(o.descrizione || "")}</div>
         </div>
-        <div class="meta"><span>🪙 <b>${num(o.valore)}</b></span>${badge(o.rarita)}</div>
-      </a>`).join("") || `<div class="empty">Negozio vuoto.</div>`;
+        <div class="end">
+          <span class="price">🪙 ${num(o.valore)}</span>
+          <span class="chev">›</span>
+        </div>
+      </a>`).join("") ||
+      `<div class="row-item"><div class="grow"><div class="mt">Negozio vuoto.</div></div></div>`;
   } catch (err) {
-    document.getElementById("vetrina").innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+    document.getElementById("vetrina").innerHTML =
+      `<div class="row-item"><div class="grow"><div class="mt">${esc(err.message)}</div></div></div>`;
   }
 
   /* Profilo */

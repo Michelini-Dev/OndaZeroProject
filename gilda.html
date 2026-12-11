@@ -14,25 +14,26 @@
 <body>
   <header class="topbar" id="app-topbar"></header>
 
-  <div class="hero hero-center">
-    <div class="hero-inner">
-      <section class="page-head">
-        <div class="eyebrow">Gilda · arena condivisa</div>
+  <main class="page">
+    <section class="page-head">
+      <div>
         <h1>Gilda</h1>
-        <p id="gilda-stato">Recupero della gilda…</p>
-      </section>
-    </div>
-  </div>
+        <p class="lead" id="gilda-stato">Recupero della gilda…</p>
+      </div>
+      <div class="head-side">
+        <span class="pill" id="gilda-badge" hidden>la tua gilda</span>
+      </div>
+    </section>
 
-  <main class="container">
-    <div class="gilda-layout">
+    <div class="layout" style="margin-top:22px">
       <div>
         <div class="grid" id="gilda-contenuto"></div>
 
         <div class="section-title"><h2>Membri</h2><span id="membri-hint"></span></div>
         <div class="list" id="membri"></div>
       </div>
-      <div id="classifica-gilde"></div>
+
+      <aside id="classifica-gilde"></aside>
     </div>
   </main>
 

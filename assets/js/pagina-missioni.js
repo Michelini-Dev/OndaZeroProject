@@ -1,5 +1,5 @@
 import { db } from "./store.js";
-import { shell, num, barra, esc, badge, toast } from "./ui.js";
+import { shell, num, esc, toast } from "./ui.js";
 
 const p = await shell("missioni");
 
@@ -14,7 +14,7 @@ if (p) {
   try {
     missioni = await db.missioni();
   } catch (err) {
-    risultati.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+    risultati.innerHTML = `<div class="row-item"><div class="grow"><div class="mt">${esc(err.message)}</div></div></div>`;
     conteggio.textContent = "";
   }
 
@@ -30,25 +30,23 @@ if (p) {
     fMappa.appendChild(opt);
   });
 
-  function card(m) {
-    const fatto = m.progresso || 0;
+  function riga(m) {
+    const fatto = Number(m.progresso) || 0;
     const obiettivo = Number(m.quantita_obiettivo) || 0;
+    const pc = obiettivo ? Math.min(100, Math.round((fatto / obiettivo) * 100)) : 0;
     return `
-      <a class="card link" href="./missione.html?id=${m.id}">
-        <div class="card-top">
-          <div>
-            <h3>${esc(m.titolo)}</h3>
-            <p>${esc(m.descrizione)}</p>
-          </div>
-          <div class="card-icon">${m.completata ? "✅" : "✦"}</div>
+      <a class="row-item" href="./missione.html?id=${m.id}">
+        <div class="grow">
+          <div class="nm">${esc(m.titolo)} ${m.completata ? `<span class="badge done">completata</span>` : ""}</div>
+          <div class="mt">${esc(m.descrizione)}</div>
+          <div class="mt">${esc(m.mappa?.nome || "—")} · ${num(fatto)}/${num(obiettivo)} uccisioni · ${pc}%</div>
+          <div class="progress" style="margin-top:8px;max-width:320px"><i style="width:${pc}%"></i></div>
         </div>
-        <div class="meta">
-          <span>🗺️ <b>${esc(m.mappa?.nome || "—")}</b></span>
-          <span>🪙 <b>${num(m.premio_monete)}</b></span>
-          <span>⚡ <b>${num(m.premio_xp)}</b> xp</span>
-          ${m.completata ? `<span class="badge done">completata</span>` : ""}
+        <div class="end">
+          <span class="price">🪙 ${num(m.premio_monete)}</span>
+          <span class="mt">${num(m.premio_xp)} xp</span>
+          <span class="chev">›</span>
         </div>
-        <div style="margin-top:12px">${barra(fatto, obiettivo, "Avanzamento")}</div>
       </a>`;
   }
 
@@ -68,10 +66,10 @@ if (p) {
       return matchTesto && matchMappa && matchStato;
     });
 
-    conteggio.textContent = `${filtrate.length} missioni trovate su ${missioni.length}`;
+    conteggio.textContent = `${filtrate.length} su ${missioni.length}`;
     risultati.innerHTML = filtrate.length
-      ? filtrate.map(card).join("")
-      : `<div class="empty">Nessun risultato. Prova a cambiare i filtri.</div>`;
+      ? filtrate.map(riga).join("")
+      : `<div class="row-item"><div class="grow"><div class="mt">Nessun risultato. Prova a cambiare i filtri.</div></div></div>`;
   }
 
   [q, fMappa, fStato].forEach((el) => el.addEventListener("input", render));
