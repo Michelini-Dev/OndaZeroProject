@@ -1,5 +1,5 @@
 import { db } from "./store.js";
-import { shell, num, esc, data, toast } from "./ui.js";
+import { shell, num, esc, toast } from "./ui.js";
 
 /*
  * Se la pagina non si avvia entro 15 s (script mancante, rete lenta, sessione
@@ -32,36 +32,28 @@ if (p) {
 
   let gruppo = p.gruppo;
 
-  function membriHTML() {
+  /* dati della gilda: affiancati in orizzontale, con le azioni a destra */
+  function riepilogoHTML() {
     return `
-      <div class="card">
-        <div class="card-top">
-          <div>
-            <h3>${esc(gruppo.nome)}</h3>
-            <p>Condividi il codice invito con i compagni.</p>
-          </div>
-          <div class="card-icon">🛰️</div>
+      <div class="gilda-info">
+        <div class="stat">
+          <div class="k">Codice invito</div>
+          <div class="v codice">${esc(gruppo.codice_invito)}</div>
         </div>
-        <div class="gilda-info">
-          <div class="stat">
-            <div class="k">Codice invito</div>
-            <div class="v codice">${esc(gruppo.codice_invito)}</div>
-          </div>
-          <div class="stat">
-            <div class="k">Membri</div>
-            <div class="v">${num(gruppo.membri_max)} max</div>
-          </div>
-          <div class="stat">
-            <div class="k">Creata il</div>
-            <div class="v">${data(gruppo.data_creazione)}</div>
-          </div>
-        </div>
-        <div class="row" style="margin-top:16px">
-          <button class="btn ghost" id="btn-copia">Copia codice</button>
-          <a class="btn primary" href="./gioca.html">▶ Arena di gilda</a>
+        <div class="stat">
+          <div class="k">Membri</div>
+          <div class="v">${num(gruppo.membri_max)} max</div>
         </div>
       </div>
-      <div class="card">
+      <div class="row">
+        <button class="btn ghost" id="btn-copia">Copia codice</button>
+        <a class="btn primary" href="./gioca.html">▶ Arena di gilda</a>
+      </div>`;
+  }
+
+  function azioniHTML() {
+    return `
+      <div class="card" style="grid-column:1/-1">
         <div class="card-top">
           <div><h3>Uscire dalla gilda</h3><p>Se resti l'unico membro, la gilda viene cancellata.</p></div>
           <div class="card-icon">🚪</div>
@@ -213,7 +205,19 @@ if (p) {
       : "Non sei in una gilda. Creane una o entra con un codice invito.";
     const badge = document.getElementById("gilda-badge");
     if (badge) badge.hidden = !gruppo;
-    contenuto.innerHTML = gruppo ? membriHTML() : senzaHTML();
+
+    /* il nome della gilda è il titolo della pagina */
+    const titolo = document.getElementById("titolo-gilda");
+    if (titolo) titolo.textContent = gruppo ? gruppo.nome : "Gilda";
+    if (gruppo) document.title = `Onda Zero · ${gruppo.nome}`;
+
+    const riepilogo = document.getElementById("gilda-riepilogo");
+    if (riepilogo) {
+      riepilogo.hidden = !gruppo;
+      riepilogo.innerHTML = gruppo ? riepilogoHTML() : "";
+    }
+
+    contenuto.innerHTML = gruppo ? azioniHTML() : senzaHTML();
     collegaGilda();
     caricaMembri();
     caricaClassifica();

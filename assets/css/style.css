@@ -1151,6 +1151,23 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
   margin: 16px 0 0;
 }
 .gilda-info .v { font-size: 17px; }
+
+/* colonna di destra più larga per la classifica */
+.layout-gilda { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+@media (max-width: 960px) {
+  .layout-gilda { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* riquadro dei dati della gilda: dati in orizzontale, azioni a destra */
+.gilda-riepilogo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.gilda-riepilogo .gilda-info { flex: 1 1 320px; margin: 0; }
 .gilda-info .stat {
   border-left: 0;
   padding: 0;
