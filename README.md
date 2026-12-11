@@ -2,7 +2,7 @@
 
 **Arena survival a ondate, giocabile nel browser e installabile come app.**
 
-[▶ Gioca ora](https://pierpallescrotini.github.io/BucciProject/)
+[▶ Gioca ora](https://michelini-dev.github.io/OndaZeroProject/)
 
 ![L'arena di Onda Zero](assets/screenshots/arena.png)
 
@@ -99,20 +99,6 @@ dieci membri. In *Gioca* la casella **Gioca con la gilda** apre la
 stessa partita per tutti i membri: ognuno vede gli altri giocatori e i loro
 proiettili, colpisce gli stessi nemici e riceve le proprie uccisioni. La
 classifica somma punti, uccisioni e record di tutti i membri.
-
-## Schermate
-
-| Home | Missioni |
-|---|---|
-| ![Home](assets/screenshots/home.png) | ![Missioni](assets/screenshots/missioni.png) |
-
-| Negozio | Gilda e classifica |
-|---|---|
-| ![Negozio](assets/screenshots/negozio.png) | ![Gilda](assets/screenshots/gilda.png) |
-
-| Dettaglio missione | Inventario |
-|---|---|
-| ![Missione](assets/screenshots/missione.png) | ![Inventario](assets/screenshots/inventario.png) |
 
 ## Installare l'app
 
